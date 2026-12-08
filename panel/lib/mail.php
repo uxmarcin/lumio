@@ -122,8 +122,10 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
                 . m_text('Szanowni Państwo,<br><br>faktura nr ' . e($num) . ' na kwotę ' . e($gross) . ' z terminem płatności ' . e($due) . ' nie została opłacona. Do czasu jej opłacenia wstrzymujemy publikację ' . e($svc) . ', w tym wydania z czwartku ' . e($thu) . '.<br><br>'
                     . 'Publikacja zostanie wznowiona automatycznie po przesłaniu potwierdzenia przelewu. W celu odblokowania czwartkowej publikacji konieczne jest opłacenie faktury, ewentualnie przesłanie potwierdzenia przelewu za pomocą przycisku poniżej.')
                 . m_box([['Faktura', $num], ['Termin płatności', $due], ['Do zapłaty', $gross, true]])
-                . m_button($url . '#potwierdzenie', 'Prześlij potwierdzenie przelewu')
-                . m_text('<a href="' . e($url) . '" style="color:#0B0B0B">Zobacz fakturę online</a>', 18);
+                . m_button($url, 'Opłać fakturę')
+                . '<tr><td class="p b" style="padding:12px 48px 0 48px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #0B0B0B;border-radius:999px">'
+                . '<a href="' . e($url . '#potwierdzenie') . '" style="display:inline-block;padding:17px 33px;border-radius:999px;' . MF . 'font-size:16px;line-height:20px;font-weight:600;color:#040404;text-decoration:none;text-align:center">Załącz potwierdzenie przelewu</a>'
+                . '</td></tr></table></td></tr>';
             break;
         case 'overdue': // formalne zawiadomienie o upływie terminu płatności
             $iss = pl_date((string)($inv['issue_date'] ?: today()));
