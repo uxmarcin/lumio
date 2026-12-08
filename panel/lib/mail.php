@@ -164,6 +164,18 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
                 . m_button($url, 'Opłać fakturę');
             break;
     }
+    // wezwanie z blokadą usług: data blokady, przycisk „Zapłacone” do potwierdzenia przelewu i automatycznego odblokowania
+    if (in_array($kind, ['overdue', 'w1', 'w2'], true) && !empty($inv['block_from'])) {
+        $bfd = (string)$inv['block_from']; $bf = pl_date($bfd);
+        $what = trim((string)($inv['block_what'] ?? '')) ?: (block_svc($inv) ?: 'usług');
+        $par = ($bfd <= today()
+            ? 'Od dnia ' . e($bf) . ' realizacja ' . e($what) . ' jest wstrzymana do czasu opłacenia faktury.'
+            : 'Jeżeli wpłata nie wpłynie do dnia ' . e(pl_date(date('Y-m-d', strtotime($bfd . ' -1 day')))) . ', od dnia ' . e($bf) . ' wstrzymamy realizację ' . e($what) . ' do czasu opłacenia faktury.')
+            . '<br><br>Jeżeli przelew został już wykonany, prosimy kliknąć „Zapłacone” i dodać potwierdzenie przelewu, a usługi zostaną odblokowane automatycznie.';
+        $rows = str_replace(['<br><br>Jeżeli płatność została już dokonana, prosimy zignorować tę wiadomość.', '<br><br>Jeśli płatność już wyszła, zignoruj tę wiadomość.'], '', $rows);
+        $rows = str_replace(m_button($url, 'Opłać fakturę'), m_text($par, 28) . m_pay($url), $rows);
+        $subj .= ' · wstrzymanie ' . $what . ' od ' . $bf;
+    }
     $rows .= m_transfer($inv) . m_auto();
     if ($track && !empty($inv['token'])) $rows .= '<tr><td style="font-size:0;line-height:0"><img src="' . CV_SITE . '/panel/o.php?t=' . $inv['token'] . '&amp;k=' . $kind . '" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0"></td></tr>';
     $html = mail_layout($subj, $pre, $rows, true);
@@ -275,6 +287,11 @@ function send_invoice_mail(array $inv, string $kind): bool {
     return $ok;
 }
 
+/** Co jest wstrzymane przy tej fakturze: z wezwania z blokadą albo z karty klienta. */
+function inv_block_label(array $inv): string {
+    if (!empty($inv['block_from'])) return trim((string)($inv['block_what'] ?? '')) ?: (block_svc($inv) ?: 'usług');
+    return block_svc($inv);
+}
 /** Co wstrzymujemy temu klientowi przy zaległości (np. „gazetek reklamowych”); puste = nic. */
 function block_svc(array $inv): string {
     if (empty($inv['client_id'])) return '';

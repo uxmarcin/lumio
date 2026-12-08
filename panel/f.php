@@ -48,14 +48,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'confirm')
         $rel = 'confirm/' . $id . '_' . bin2hex(random_bytes(8)) . '.' . $ext; $data = (string)file_get_contents($f['tmp_name']);
         file_put_contents(CV_DATA . '/' . $rel, $data);
         db()->prepare('UPDATE invoices SET confirm_file = ?, declared_at = COALESCE(NULLIF(declared_at, \'\'), ?), unblocked_at = ?, updated = ? WHERE id = ?')->execute([$rel, now(), now(), now(), $id]);
-        $svc = block_svc($inv);
-        log_event($id, 'declare', 'Klient przesłał potwierdzenie przelewu' . ($svc !== '' ? '. Publikacja ' . $svc . ' wznowiona automatycznie' : ''));
-        [$s1, $h1, $t1] = admin_mail('Potwierdzenie przelewu: ' . $inv['number'] . ' (' . ($inv['buyer']['name'] ?? 'klient') . ')', 'Potwierdzenie przelewu · ' . $inv['number'], ($inv['buyer']['name'] ?? 'Klient') . ' przesłał', 'Klient przesłał potwierdzenie przelewu za fakturę ' . e($inv['number']) . ' na kwotę ' . e(money((int)$inv['gross'], $inv['currency'] ?? 'PLN')) . '. Plik jest w załączniku.' . ($svc !== '' ? ' Publikacja ' . e($svc) . ' została automatycznie wznowiona.' : '') . ' Gdy przelew dotrze, oznacz fakturę jako opłaconą.', CV_SITE . '/panel?a=view&id=' . $id, 'potwierdzenie');
+        $svc = inv_block_label($inv);
+        log_event($id, 'declare', 'Klient przesłał potwierdzenie przelewu' . ($svc !== '' ? '. Usługi (' . $svc . ') odblokowane automatycznie' : ''));
+        [$s1, $h1, $t1] = admin_mail('Potwierdzenie przelewu: ' . $inv['number'] . ' (' . ($inv['buyer']['name'] ?? 'klient') . ')', 'Potwierdzenie przelewu · ' . $inv['number'], ($inv['buyer']['name'] ?? 'Klient') . ' przesłał', 'Klient przesłał potwierdzenie przelewu za fakturę ' . e($inv['number']) . ' na kwotę ' . e(money((int)$inv['gross'], $inv['currency'] ?? 'PLN')) . '. Plik jest w załączniku.' . ($svc !== '' ? ' Usługi (' . e($svc) . ') zostały automatycznie odblokowane.' : '') . ' Gdy przelew dotrze, oznacz fakturę jako opłaconą.', CV_SITE . '/panel?a=view&id=' . $id, 'potwierdzenie');
         send_mail([setting('mail_reply') ?: setting('seller_email')], $s1, $h1, $t1, ['Potwierdzenie_' . str_replace('/', '_', (string)$inv['number']) . '.' . $ext => $data], false);
         if ($svc !== '' && !empty($inv['buyer']['email'])) {
-            $rows = m_kicker('Publikacja wznowiona · ' . $inv['number']) . m_h1('Dziękujemy,', 'publikacja wznowiona')
-                . m_text('Szanowni Państwo,<br><br>otrzymaliśmy potwierdzenie przelewu za fakturę nr ' . e($inv['number']) . '. Publikacja ' . e($svc) . ' została wznowiona zgodnie z harmonogramem.') . m_auto();
-            send_mail(array_merge([(string)$inv['buyer']['email']], preg_split('/[\s,;]+/', (string)($inv['buyer']['cc'] ?? '')) ?: []), 'Publikacja ' . $svc . ' wznowiona: faktura ' . $inv['number'], mail_layout('Publikacja wznowiona', 'Otrzymaliśmy potwierdzenie przelewu.', $rows, true), html_to_text($rows));
+            $rows = m_kicker('Usługi odblokowane · ' . $inv['number']) . m_h1('Dziękujemy,', 'usługi odblokowane')
+                . m_text('Szanowni Państwo,<br><br>otrzymaliśmy potwierdzenie przelewu za fakturę nr ' . e($inv['number']) . '. Realizacja ' . e($svc) . ' została wznowiona zgodnie z harmonogramem.') . m_auto();
+            send_mail(array_merge([(string)$inv['buyer']['email']], preg_split('/[\s,;]+/', (string)($inv['buyer']['cc'] ?? '')) ?: []), 'Usługi odblokowane: faktura ' . $inv['number'], mail_layout('Usługi odblokowane', 'Otrzymaliśmy potwierdzenie przelewu.', $rows, true), html_to_text($rows));
         }
         $ok = true;
     }
@@ -166,11 +166,11 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
       <?php endif ?>
     </div>
   </section>
-  <?php if (isset($_GET['potw'])): ?><div class="flash" role="status"><?= $_GET['potw'] === '1' ? 'Dziękujemy! Potwierdzenie przelewu dotarło' . (($bs = block_svc($inv)) !== '' ? ', publikacja ' . e($bs) . ' została wznowiona.' : '.') : 'Nie udało się dodać pliku. Wybierz PDF albo zdjęcie do 15 MB i spróbuj jeszcze raz.' ?></div><?php endif ?>
-  <?php if (isset($_GET['zaplacone']) && $st !== 'paid' && empty($inv['confirm_file'])): $bs2 = block_svc($inv); ?>
+  <?php if (isset($_GET['potw'])): ?><div class="flash" role="status"><?= $_GET['potw'] === '1' ? 'Dziękujemy! Potwierdzenie przelewu dotarło' . (($bs = inv_block_label($inv)) !== '' ? ', realizacja ' . e($bs) . ' została wznowiona.' : '.') : 'Nie udało się dodać pliku. Wybierz PDF albo zdjęcie do 15 MB i spróbuj jeszcze raz.' ?></div><?php endif ?>
+  <?php if (isset($_GET['zaplacone']) && $st !== 'paid' && empty($inv['confirm_file'])): $bs2 = inv_block_label($inv); ?>
   <section class="card pad sec" id="potwierdzenie" style="gap:12px">
     <h2 style="margin:0">Dziękujemy za wpłatę</h2>
-    <p class="mut" style="margin:0">Dodaj potwierdzenie przelewu z banku (PDF albo zdjęcie).<?= $bs2 !== '' ? ' Po jego dodaniu publikacja ' . e($bs2) . ' zostanie odblokowana od razu.' : '' ?></p>
+    <p class="mut" style="margin:0">Dodaj potwierdzenie przelewu z banku (PDF albo zdjęcie).<?= $bs2 !== '' ? ' Po jego dodaniu realizacja ' . e($bs2) . ' zostanie odblokowana od razu.' : '' ?></p>
     <form method="post" action="<?= e($url) ?>" enctype="multipart/form-data" class="hrow" style="justify-content:flex-start;flex-wrap:wrap;gap:10px"><input type="hidden" name="do" value="confirm"><input class="in" id="potwf" type="file" name="potw" accept=".pdf,image/*" required style="max-width:380px;padding-top:10px"><button class="btn" id="potwb" disabled><?= $bs2 !== '' ? 'Odblokuj usługi' : 'Wyślij potwierdzenie' ?></button></form>
   </section>
   <script>(function(){var f=document.getElementById('potwf'),b=document.getElementById('potwb');if(!f||!b)return;f.addEventListener('change',function(){b.disabled=!f.files.length;});})();</script>

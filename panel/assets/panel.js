@@ -533,3 +533,10 @@ document.addEventListener('change', function (e) {
   if (!src) return; var d = {}; try { d = JSON.parse(src); } catch (x) { return; }
   ['name', 'nip', 'addr1', 'addr2'].forEach(function (f) { var i = document.querySelector('[name="r[' + k + '][' + f + ']"]'); if (i) i.value = d[f] || ''; });
 });
+// wezwanie z blokadą: pola daty i usługi widoczne tylko przy zaznaczonej blokadzie
+(function () {
+  document.querySelectorAll('[data-blk]').forEach(function (c) {
+    var f = c.closest('form').querySelector('[data-blkf]'); if (!f) return;
+    var sync = function () { f.style.display = c.checked ? '' : 'none'; }; c.addEventListener('change', sync); sync();
+  });
+})();

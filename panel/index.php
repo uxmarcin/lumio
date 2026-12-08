@@ -211,6 +211,7 @@ if ($post) {
             $inv = must_invoice($id);
             $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'overdue', 'block', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
             $to = trim((string)($_POST['to'] ?? '')) ?: (setting('mail_reply') ?: setting('imap_user'));
+            if (!empty($_POST['blk'])) { $inv['block_from'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['block_from'] ?? '')) ? (string)$_POST['block_from'] : today(); $inv['block_what'] = trim(mb_substr((string)($_POST['block_what'] ?? ''), 0, 80)); }
             [$sj, $h, $t] = invoice_mail($inv, $kind);
             $att = in_array($kind, ['new', 'overdue', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
             $ok = send_mail([$to], '[Podgląd] ' . $sj, $h, $t, $att, false);
@@ -244,6 +245,19 @@ if ($post) {
                 db()->prepare('UPDATE invoices SET sent_at = COALESCE(sent_at, ?), updated = ? WHERE id = ?')->execute([now(), now(), $id]);
                 flash('Faktura wysłana do ' . $inv['buyer']['email'] . '.');
             } else flash('!Nie udało się wysłać maila. Spróbuj ponownie za chwilę.');
+            redirect(P . '?a=view&id=' . $id);
+        case 'demand': // ręczne wezwanie, opcjonalnie z blokadą usług od wybranej daty
+            $inv = must_invoice($id); if ($inv['status'] !== 'issued') redirect(P . '?a=view&id=' . $id);
+            $dk = in_array($_POST['kind'] ?? '', ['overdue', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'w1';
+            if (!empty($_POST['blk'])) {
+                $bf = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['block_from'] ?? '')) ? (string)$_POST['block_from'] : today();
+                $bw = trim(mb_substr((string)($_POST['block_what'] ?? ''), 0, 80));
+                db()->prepare('UPDATE invoices SET block_from = ?, block_what = ?, updated = ? WHERE id = ?')->execute([$bf, $bw, now(), $id]);
+                $inv['block_from'] = $bf; $inv['block_what'] = $bw;
+            } else { db()->prepare('UPDATE invoices SET block_from = NULL, block_what = NULL WHERE id = ?')->execute([$id]); $inv['block_from'] = null; }
+            $ok = send_invoice_mail($inv, $dk);
+            if ($ok) log_event($id, 'manual', reminder_label($dk) . (!empty($inv['block_from']) ? ', blokada ' . inv_block_label($inv) . ' od ' . pl_date((string)$inv['block_from']) : '') . ' (wysłane ręcznie)');
+            flash($ok ? reminder_label($dk) . ' wysłane do ' . trim((string)($inv['buyer']['email'] ?? '')) . '.' : '!Nie udało się wysłać: ' . mail_last_error());
             redirect(P . '?a=view&id=' . $id);
         case 'remind':
             remind:
@@ -1183,6 +1197,14 @@ function view_invoice(array $inv): never {
         else {
             $acts .= $mb('send', empty($inv['sent_at']) ? 'Wyślij do klienta' : 'Wyślij ponownie', empty($inv['sent_at']) ? 'btn' : 'btn ghost');
             if (!empty($inv['sent_at'])) $acts .= $mb('remind', 'Przypomnij teraz', 'btn ghost');
+            if (!$noMail) { $bsv = block_svc($inv); $defFrom = !empty($inv['block_from']) ? (string)$inv['block_from'] : date('Y-m-d', strtotime('+1 day'));
+                $acts .= '<details class="more" id="wezwanie"' . ((string)$inv['due_date'] < today() ? ' open' : '') . '><summary>Wezwanie do zapłaty</summary><form class="inl" method="post" action="' . P . '?a=demand">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">'
+                . '<label class="f">Rodzaj<select class="in" name="kind"><option value="overdue">Termin płatności minął</option><option value="w1" selected>Wezwanie do zapłaty (7 dni)</option><option value="w2">Ostateczne wezwanie (z odsetkami)</option></select></label>'
+                . '<label class="check"><input type="checkbox" name="blk" value="1" data-blk' . (!empty($inv['block_from']) || $bsv !== '' ? ' checked' : '') . '> Z blokadą usług do czasu opłacenia</label>'
+                . '<div class="grid2" data-blkf><label class="f">Blokada od<input class="in" type="date" name="block_from" value="' . e($defFrom) . '"></label>'
+                . '<label class="f">Co wstrzymujemy<input class="in" name="block_what" value="' . e((string)($inv['block_what'] ?? '') ?: $bsv) . '" placeholder="np. gazetek reklamowych"></label></div>'
+                . '<span class="mut" style="font-size:13px">Klient dostanie przyciski „Opłać fakturę” i „Zapłacone”. Po dodaniu potwierdzenia przelewu usługi odblokują się same, a Ania dostanie plik.</span>'
+                . '<div class="hrow" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><button class="btn" data-confirm="Wysłać wezwanie do ' . e(trim((string)$inv['buyer']['email'])) . '?" data-cyes-l="Tak, wyślij">Wyślij do klienta</button><button class="btn ghost" formaction="' . P . '?a=preview_mail" formnovalidate>Podgląd do mnie</button></div></form></details>'; }
         }
         if ($noMail) $acts .= '<dialog class="mdlg" id="maildlg"><form method="post" action="' . P . '?a=set_email" class="sec">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="next" value="send">'
             . '<div class="hrow"><h2>Na jaki adres wysłać?</h2><button type="button" class="x" data-close aria-label="Zamknij">×</button></div>'
