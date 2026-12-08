@@ -294,6 +294,20 @@ function run_block_notices(bool $force = false): int {
     return $n;
 }
 
+/** W dni robocze o 9:00: powiadomienie push (iPhone, Mac) o fakturach po terminie i z terminem dziś, żeby nie zapomnieć o przypomnieniach. */
+function run_push_digest(): int {
+    if (setting('push_digest') === '0' || date('N') > 5 || (int)date('G') < 9 || setting('push_digest_day') === today()) return 0;
+    set_setting('push_digest_day', today());
+    $rows = array_map('hydrate', db()->query("SELECT * FROM invoices WHERE status = 'issued' AND due_date <= date('now', 'localtime') AND (declared_at IS NULL OR declared_at = '')")->fetchAll());
+    if (!$rows) return 0;
+    $late = array_filter($rows, fn($i) => (string)$i['due_date'] < today()); $today = count($rows) - count($late);
+    $sum = array_sum(array_map(fn($i) => ($i['currency'] ?? 'PLN') === 'PLN' ? (int)$i['gross'] : 0, $rows));
+    $title = count($late) ? count($late) . ' ' . plural(count($late), 'faktura po terminie', 'faktury po terminie', 'faktur po terminie') : $today . ' ' . plural($today, 'faktura z terminem dziś', 'faktury z terminem dziś', 'faktur z terminem dziś');
+    $names = implode(', ', array_slice(array_unique(array_map(fn($i) => mb_strimwidth((string)($i['buyer']['name'] ?? ''), 0, 28, '…'), $rows)), 0, 3));
+    $body = 'Wyślij przypomnienia: ' . $names . '. Razem ' . money($sum) . '.' . ($today && count($late) ? ' Termin dziś: ' . $today . '.' : '');
+    return push_send($title, $body, '/panel?a=list&t=' . (count($late) ? 'late' : 'open'), 'digest');
+}
+
 /** Pierwsze otwarcie maila albo faktury online: wpis w historii i krótki mail do nas. */
 function notify_seen(array $inv, string $what, string $ev = 'open'): void {
     $name = (string)($inv['buyer']['name'] ?? 'Klient');
