@@ -105,6 +105,7 @@ function invoice_css(string $asset): string {
 
 /** PDF jako string. */
 function invoice_pdf(array $inv): string {
+    if (!empty($inv['orig']) && is_file(CV_DATA . '/' . $inv['orig'])) return (string)file_get_contents(CV_DATA . '/' . $inv['orig']); // zaimportowana z PDF: oryginał
     require_once __DIR__ . '/pdf.php';
     return render_pdf(invoice_doc($inv, CV_ROOT . '/assets/', true));
 }

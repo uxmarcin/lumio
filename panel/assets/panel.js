@@ -525,3 +525,11 @@ document.addEventListener('click', function (e) { var t = e.target.closest('[dat
   var d = document.getElementById('usun');
   if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); }
 })();
+// import z PDF: zmiana rodzaju podmienia kontrahenta (nabywca przy sprzedaży, sprzedawca przy koszcie)
+document.addEventListener('change', function (e) {
+  var s = e.target; if (!s.matches || !s.matches('select[data-imp]')) return;
+  var k = s.getAttribute('data-imp'), src = s.value === 'sale' ? s.getAttribute('data-sale') : s.value === 'cost' ? s.getAttribute('data-cost') : null;
+  var lab = document.querySelector('[data-lab="' + k + '"]'); if (lab && src) lab.textContent = s.value === 'sale' ? 'Nabywca' : 'Sprzedawca';
+  if (!src) return; var d = {}; try { d = JSON.parse(src); } catch (x) { return; }
+  ['name', 'nip', 'addr1', 'addr2'].forEach(function (f) { var i = document.querySelector('[name="r[' + k + '][' + f + ']"]'); if (i) i.value = d[f] || ''; });
+});

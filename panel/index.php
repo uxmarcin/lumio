@@ -452,12 +452,34 @@ if ($post) {
             flash(send_mail([$to], $sj, $h, $t, [], false) ? 'Wysłano test na ' . $to . '. Sprawdź skrzynkę i folder spam.' : '!Nie udało się wysłać testu.');
             redirect(P . '?a=settings');
         case 'import':
-            $raw = is_uploaded_file($_FILES['file']['tmp_name'] ?? '') ? (string)file_get_contents($_FILES['file']['tmp_name']) : '';
-            $j = json_decode($raw, true);
-            if (!is_array($j) || !isset($j['invoices']) || !is_array($j['invoices'])) { flash('!To nie wygląda na plik importu faktur.'); redirect(P . '?a=settings#import'); }
-            [$ok, $skip] = import_invoices($j['invoices']);
-            flash('Zaimportowano ' . $ok . ' ' . plural($ok, 'fakturę', 'faktury', 'faktur') . ($skip ? '. Pominięte, bo już są w panelu: ' . implode(', ', $skip) : '') . '.');
-            redirect(P . '?a=list&y=' . date('Y') . '&m=0');
+            $fs = $_FILES['files'] ?? null; $json = null; $pdfs = ['name' => [], 'error' => [], 'tmp_name' => []];
+            if ($fs && is_array($fs['name'])) foreach ($fs['name'] as $i => $nm) {
+                if (($fs['error'][$i] ?? 4) === 4) continue;
+                if (strtolower(pathinfo((string)$nm, PATHINFO_EXTENSION)) === 'json' && is_uploaded_file($fs['tmp_name'][$i])) { $json = (string)file_get_contents($fs['tmp_name'][$i]); continue; }
+                $pdfs['name'][] = $nm; $pdfs['error'][] = $fs['error'][$i]; $pdfs['tmp_name'][] = $fs['tmp_name'][$i];
+            }
+            if ($json !== null) {
+                $j = json_decode($json, true);
+                if (!is_array($j) || !isset($j['invoices']) || !is_array($j['invoices'])) { flash('!Plik JSON nie wygląda na import faktur.'); redirect(P . '?a=settings#import'); }
+                [$ok, $skip] = import_invoices($j['invoices']);
+                flash('Zaimportowano ' . $ok . ' ' . plural($ok, 'fakturę', 'faktury', 'faktur') . ($skip ? '. Pominięte, bo już są w panelu: ' . implode(', ', $skip) : '') . '.');
+                if (!$pdfs['name']) redirect(P . '?a=list&y=' . date('Y') . '&m=0');
+            }
+            if (!$pdfs['name']) { flash('!Wybierz pliki PDF z fakturami.'); redirect(P . '?a=settings#import'); }
+            require_once __DIR__ . '/lib/pdfimport.php'; @set_time_limit(120);
+            [$list, $errs] = imp_stage($pdfs);
+            $_SESSION['imp'] = $list + ($_SESSION['imp'] ?? []);
+            if ($errs) flash('!' . implode(' ', $errs));
+            redirect(P . ($list ? '?a=import_review' : '?a=settings#import'));
+        case 'import_commit':
+            require_once __DIR__ . '/lib/pdfimport.php';
+            [$sn, $cn, $skn, $errs] = imp_commit((array)($_POST['r'] ?? []));
+            flash(($errs ? '!' : '') . 'Zapisano: ' . $sn . ' ' . plural($sn, 'faktura sprzedaży', 'faktury sprzedaży', 'faktur sprzedaży') . ', ' . $cn . ' ' . plural($cn, 'koszt', 'koszty', 'kosztów') . ($skn ? ', pominięte: ' . $skn : '') . '.' . ($errs ? ' ' . implode(' ', $errs) : ''));
+            redirect(P . ($sn ? '?a=list&y=' . date('Y') . '&m=0' : ($cn ? '?a=books' : '?a=settings#import')));
+        case 'import_cancel':
+            require_once __DIR__ . '/lib/pdfimport.php';
+            foreach (array_keys($_SESSION['imp'] ?? []) as $k) @unlink(IMP_DIR . '/' . preg_replace('/[^a-f0-9]/', '', (string)$k) . '.pdf');
+            unset($_SESSION['imp']); flash('Import anulowany.'); redirect(P . '?a=settings#import');
         case 'run':
             $r = run_reminders(true);
             flash('Sprawdzono przypomnienia. Wysłano: ' . count($r['sent'] ?? []) . '.');
@@ -497,6 +519,11 @@ switch ($a) {
         try { $zf = books_zip($ym); } catch (Throwable $e) { flash('!' . $e->getMessage()); redirect(P . '?a=books&ym=' . $ym); }
         header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="' . books_zip_name($ym) . '"'); header('Content-Length: ' . filesize($zf));
         readfile($zf); @unlink($zf); exit;
+    case 'import_review': require_once __DIR__ . '/lib/pdfimport.php'; view_import_review();
+    case 'imp_file':
+        require_once __DIR__ . '/lib/pdfimport.php'; $k = preg_replace('/[^a-f0-9]/', '', (string)($_GET['k'] ?? ''));
+        if ($k === '' || !isset($_SESSION['imp'][$k]) || !is_file(IMP_DIR . '/' . $k . '.pdf')) { http_response_code(404); exit; }
+        header('Content-Type: application/pdf'); header('X-Content-Type-Options: nosniff'); header('Content-Disposition: inline'); readfile(IMP_DIR . '/' . $k . '.pdf'); exit;
     case 'settings': view_settings();
     case 'push_key': header('Content-Type: application/json'); echo json_encode(['key' => vapid()[0]]); exit;
     case 'fx': session_write_close(); header('Content-Type: application/json'); header('Cache-Control: no-store'); $o = [];
@@ -1339,8 +1366,8 @@ function view_settings(): never {
         . '<input type="hidden" name="_ksef" value="1">'
         . '<div class="hrow" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn ghost">Zapisz KSeF</button>' . (setting('ksef_token') !== '' ? '<label class="check" style="font-size:13px"><input type="checkbox" name="ksef_token_clear" value="1"> Usuń zapisany token</label>' : '') . '</div></form>'
         . (setting('ksef_token') !== '' ? '<form method="post" action="' . P . '?a=ksef_check">' . csrf_field() . '<button class="link">Sprawdź połączenie z KSeF</button></form>' : '') . '</section>'
-        . '<section class="card pad sec" id="import"><h2>Import faktur</h2><span class="mut" style="font-size:14px">Wgraj plik z fakturami wystawionymi wcześniej (przygotowuję go z PDF-ów). Numery zostają bez zmian, a faktury, które już są w panelu, zostaną pominięte.</span>'
-        . '<form class="hrow" method="post" action="' . P . '?a=import" enctype="multipart/form-data" style="justify-content:flex-start;flex-wrap:wrap">' . csrf_field() . '<input class="in" type="file" name="file" accept=".json,application/json" required style="max-width:360px;padding-top:10px"><button class="btn ghost">Importuj</button></form></section>'
+        . '<section class="card pad sec" id="import"><h2>Import faktur z PDF</h2><span class="mut" style="font-size:14px">Wgraj PDF-y faktur, nawet kilkadziesiąt naraz. Panel odczyta numer, daty, kontrahenta i kwoty, a potem sam rozdzieli je na sprzedaż (Faktury) i koszty (Księgowość, w miesiącu z daty wystawienia). Przed zapisem zobaczysz wszystko do sprawdzenia. Działa z PDF-ami z programów do faktur; skanów i zdjęć nie odczyta, te dodaj w Księgowości.</span>'
+        . '<form class="hrow" method="post" action="' . P . '?a=import" enctype="multipart/form-data" style="justify-content:flex-start;flex-wrap:wrap">' . csrf_field() . '<input class="in" type="file" name="files[]" multiple accept=".pdf,application/pdf,.json,application/json" required style="max-width:420px;padding-top:10px"><button class="btn ghost">Odczytaj faktury</button></form></section>'
         . books_settings_section()
         . security_section()
         . (function () {
