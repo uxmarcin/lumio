@@ -89,7 +89,8 @@ function inv_pdf_parse(string $data): array {
     $r['correction'] = (bool)preg_match('/korygując|korekta faktury|credit note/iu', $txt);
     // numer
     $numRe = '([A-Z]{0,6}[\/\-]?\d+(?:[\/\-_.][A-Z0-9]+){1,4})';
-    if (preg_match('/(?:Faktura|Rachunek|Invoice|Korekta)[^\n]{0,40}?\b(?:nr|numer|number|no\.?)\s*:?\s*' . $numRe . '/iu', $txt, $m)) $r['number'] = $m[1];
+    if (preg_match('/(?:Numer dokumentu|Nr dokumentu|Numer faktury|Nr faktury)\s*:?\s*' . $numRe . '/iu', $txt, $m)) $r['number'] = $m[1];
+    elseif (preg_match('/(?:Faktura|Rachunek|Invoice|Korekta)[^\n]{0,40}?\b(?:nr|numer|number|no\.?)\s*:?\s*' . $numRe . '/iu', $txt, $m)) $r['number'] = $m[1];
     elseif (preg_match('/^(?:Faktura(?: VAT)?|Rachunek|Invoice)\s*\n\s*' . $numRe . '\s*$/imu', $txt, $m)) $r['number'] = $m[1];
     else foreach ($lines as $k => $l) if (preg_match('/^(Faktura|Rachunek|Invoice)\b/iu', $l)) { foreach (array_slice($lines, $k, 3) as $c) if (preg_match('/^' . $numRe . '$/u', trim($c), $mm)) { $r['number'] = $mm[1]; break 2; } }
     // daty
@@ -99,8 +100,11 @@ function inv_pdf_parse(string $data): array {
     if (!$r['issue_date'] && preg_match('/\d{1,2}[-.\/]\d{1,2}[-.\/]\d{4}|\d{4}-\d{2}-\d{2}/', $txt, $m)) $r['issue_date'] = imp_date($m[0]);
     $r['sale_date'] ??= $r['issue_date'];
     // strony
-    $xb = null; foreach ($items as $it) if (preg_match('/^\s*(Nabywca|Odbiorca|Kupujący|Buyer)\b/iu', $it[2])) { $xb = $it[0]; break; }
-    $stop = '/^(Lp\.?|L\.p\.|POZYCJE|Nazwa (towaru|usługi)|Pozycje|INVOICE ITEMS|No\.)\b/iu';
+    // obok siebie (jedna linia) czy jeden pod drugim: kolumnę sprzedawcy ograniczamy tylko w pierwszym przypadku
+    $ls = null; $lb = null;
+    foreach ($items as $it) { if (!$ls && preg_match('/^\s*(Sprzedawca|Wystawca|Seller)\b/iu', $it[2])) $ls = $it; if (!$lb && preg_match('/^\s*(Nabywca|Odbiorca|Kupujący|Buyer)\b/iu', $it[2])) $lb = $it; }
+    $xb = $ls && $lb && abs($ls[1] - $lb[1]) < 6 && $lb[0] > $ls[0] ? $lb[0] : null;
+    $stop = '/^(Lp\.?|L\.p\.|POZYCJE|Nazwa (towaru|usługi)|Pozycje|INVOICE ITEMS|No\.|Nabywca|Odbiorca|Kupujący|Buyer|Sprzedawca|Seller|Numer dokumentu|Nr dokumentu|Data (wystawienia|sprzeda|dostawy)|Faktura( VAT)?\b|Termin|Forma płatności|Sposób zapłaty)/iu';
     $r['seller'] = imp_party($items, '(Sprzedawca|Wystawca|Seller)', $xb, $stop);
     $r['buyer'] = imp_party($items, '(Nabywca|Odbiorca|Kupujący|Buyer)', null, $stop);
     // waluta
