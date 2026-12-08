@@ -1,0 +1,22 @@
+{
+  "name": "Faktury Lumio",
+  "short_name": "Faktury Lumio",
+  "description": "Faktury, poczta i przypomnienia Lumio",
+  "id": "/panel",
+  "start_url": "/panel",
+  "scope": "/panel",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B0B0B",
+  "lang": "pl",
+  "icons": [
+    { "src": "/panel/assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/panel/assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/panel/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nowa faktura", "url": "/panel?a=new" },
+    { "name": "Poczta", "url": "/panel?a=inbox" }
+  ]
+}

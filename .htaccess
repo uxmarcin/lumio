@@ -1,6 +1,6 @@
 # Lumio Agency – tryb "strona w budowie" (cyber_Folks / Apache, LiteSpeed)
 #
-# Każdy adres (poza plikami z /assets/) pokazuje index.html z kodem 503
+# Każdy adres (poza plikami z /assets/, panelem faktur /panel i fakturami dla klientów /f/) pokazuje index.html z kodem 503
 # + Retry-After, więc Google nie zaindeksuje strony tymczasowej
 # i nie "zapomni" domeny.
 
@@ -15,10 +15,19 @@ DirectoryIndex index.html
   RewriteCond %{HTTP_HOST} ^www\. [NC]
   RewriteRule ^ https://lumioagency.pl%{REQUEST_URI} [L,R=301]
 
+  # Panel faktur: dane i kod tylko dla PHP, czyste adresy panelu i strony faktury dla klienta
+  RewriteRule ^panel/(data|lib|vendor|fonts)(/|$) - [F,L]
+  RewriteRule ^panel/?$ /panel/index.php [L]
+  RewriteRule ^panel/(index|f|cron|o)\.php$ - [L]
+  RewriteRule ^panel/(assets/|sw\.js|manifest\.webmanifest|offline\.htm) - [L]
+  RewriteRule ^f/([A-Za-z0-9]{24,64})$ /panel/f.php?t=$1 [L,QSA]
+
   # Twoje IP widzi zwykłą stronę (odkomentuj i wpisz swoje IP)
   # RewriteCond %{REMOTE_ADDR} !^123\.45\.67\.89$
 
   RewriteCond %{REQUEST_URI} !^/assets/
+  RewriteCond %{REQUEST_URI} !^/panel/
+  RewriteCond %{REQUEST_URI} !^/f/
   RewriteCond %{REQUEST_URI} !^/index\.html$
   RewriteCond %{REQUEST_URI} !^/robots\.txt$
   RewriteRule ^ - [R=503,L]

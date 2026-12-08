@@ -35,6 +35,14 @@ jobs:
             **/.git*/**
             .github/**
             README.md
+            .gitignore
+            panel/data/*.sqlite*
+            panel/data/sess_*
+            panel/data/pdf-fonts/**
+            panel/data/outbox/**
+            panel/data/costs/**
+            panel/data/.cvpanel-key
+            **/.cvpanel-key
 
       - name: Brak sekretów FTP
         if: env.HAS_FTP != 'true'

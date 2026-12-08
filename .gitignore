@@ -1,0 +1,6 @@
+.DS_Store
+panel/data/*
+!panel/data/.htaccess
+!panel/data/index.html
+.cvpanel-key
+**/.cvpanel-key
