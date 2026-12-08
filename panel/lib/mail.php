@@ -120,7 +120,7 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
             $pre = 'Do czasu opłacenia faktury ' . $num . ' wstrzymujemy publikację ' . $svc . '.';
             $rows = m_kicker('Wstrzymanie usługi · ' . $num) . m_h1('Publikacja wstrzymana', 'do czasu opłacenia')
                 . m_text('Szanowni Państwo,<br><br>faktura nr ' . e($num) . ' na kwotę ' . e($gross) . ' z terminem płatności ' . e($due) . ' nie została opłacona. Do czasu jej opłacenia wstrzymujemy publikację ' . e($svc) . ', w tym wydania z czwartku ' . e($thu) . '.<br><br>'
-                    . 'Publikacja zostanie wznowiona automatycznie po przesłaniu potwierdzenia przelewu. Wystarczy kliknąć przycisk poniżej i dodać plik (PDF lub zdjęcie).')
+                    . 'Publikacja zostanie wznowiona automatycznie po przesłaniu potwierdzenia przelewu. W celu odblokowania czwartkowej publikacji konieczne jest opłacenie faktury, ewentualnie przesłanie potwierdzenia przelewu za pomocą przycisku poniżej.')
                 . m_box([['Faktura', $num], ['Termin płatności', $due], ['Do zapłaty', $gross, true]])
                 . m_button($url . '#potwierdzenie', 'Prześlij potwierdzenie przelewu')
                 . m_text('<a href="' . e($url) . '" style="color:#0B0B0B">Zobacz fakturę online</a>', 18);
