@@ -258,6 +258,14 @@ function send_invoice_mail(array $inv, string $kind): bool {
     $att = in_array($kind, ['new', 'overdue', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
     $ok = send_mail($to, $subj, $html, $text, $att);
     log_event((int)$inv['id'], $ok ? 'mail' : 'error', ($ok ? '' : 'Nie udało się wysłać: ') . $subj . ' → ' . implode(', ', array_filter($to)));
+    // osobny mail wewnętrzny (nie DW): ta sama treść, którą dostał klient, z informacją, do kogo poszła
+    $me = setting('mail_reply') ?: setting('seller_email');
+    if ($ok && $me !== '' && setting('copy_internal') !== '0' && !in_array($me, $to, true)) {
+        $who = implode(', ', array_filter($to));
+        $note = '<tr><td class="p" style="padding:20px 48px 0 48px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E9FBF2" style="background:#E9FBF2"><tr><td style="padding:14px 18px;' . MF . 'font-size:14px;line-height:22px;color:#0B0B0B"><b style="font-weight:600">Wysłano do klienta</b> · ' . e($who) . ' · ' . date('d.m.Y H:i') . '<br>Poniżej treść, którą dostał klient.</td></tr></table></td></tr>';
+        $ih = preg_replace('/(<tr><td style="font-size:0;line-height:0"><img [^>]*gradient\.png[^>]*><\/td><\/tr>)/', '$1' . $note, $html, 1) ?? $html;
+        try { send_mail([$me], '[Wysłano do klienta] ' . $subj, $ih, 'Wysłano do klienta: ' . $who . "\n\n" . $text, [], false); } catch (Throwable $e) {}
+    }
     return $ok;
 }
 
