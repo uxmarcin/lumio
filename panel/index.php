@@ -24,7 +24,32 @@ $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 const P = '/panel';
 
 // ---------- pierwsze uruchomienie i logowanie ----------
-if (!has_users()) {
+seed_invites();
+// ---------- zaproszenie: link od innej osoby z dostępem, hasło ustawia zaproszony ----------
+if ($a === 'invite' && !user_id()) {
+    $t = (string)($_GET['t'] ?? $_POST['t'] ?? '');
+    $inv = $t !== '' ? invite_get($t) : null;
+    if (!$inv) { flash('Zaproszenie wygasło albo zostało już użyte. Poproś o nowe.'); redirect(P); }
+    if ($post) {
+        check_csrf();
+        $p1 = (string)($_POST['pass'] ?? '');
+        if (mb_strlen($p1) < 10 || $p1 !== (string)($_POST['pass2'] ?? '')) { flash('Hasło musi mieć co najmniej 10 znaków i oba pola muszą się zgadzać.'); redirect(P . '?a=invite&t=' . $t); }
+        $s = db()->prepare('SELECT id FROM users WHERE email = ?'); $s->execute([$inv['email']]); $uid = (int)$s->fetchColumn();
+        if ($uid) db()->prepare('UPDATE users SET pass = ? WHERE id = ?')->execute([password_hash($p1, PASSWORD_DEFAULT), $uid]);
+        else { db()->prepare('INSERT INTO users (email, pass, created) VALUES (?, ?, ?)')->execute([$inv['email'], password_hash($p1, PASSWORD_DEFAULT), now()]); $uid = (int)db()->lastInsertId(); }
+        invite_drop($t);
+        flash('Konto gotowe. Witaj w panelu.');
+        finish_login($uid, true);
+    }
+    echo head('Załóż konto') . '<body><div class="auth"><form class="box" method="post" action="' . P . '?a=invite">'
+        . '<img src="' . P . '/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start"><h1>Załóż konto</h1><p>Masz zaproszenie do panelu faktur Lumio. Ustaw hasło, a zalogujesz się adresem <b style="font-weight:600">' . e($inv['email']) . '</b>.</p>' . flash_html() . csrf_field()
+        . '<input type="hidden" name="t" value="' . e($t) . '">'
+        . '<label class="f">Hasło (min. 10 znaków)<input class="in" type="password" name="pass" minlength="10" autocomplete="new-password" required></label>'
+        . '<label class="f">Powtórz hasło<input class="in" type="password" name="pass2" minlength="10" autocomplete="new-password" required></label>'
+        . '<button class="btn">Załóż konto ' . icon('arrow') . '</button></form></div></body></html>';
+    exit;
+}
+if (!has_users() || ($a === 'setup' && !user_id() && setting('setup_used') !== '1')) {
     if ($post && $a === 'setup') {
         check_csrf();
         $hash = @include __DIR__ . '/lib/setup-hash.php';
@@ -32,8 +57,11 @@ if (!has_users()) {
         if (too_many_attempts()) { flash('Za dużo prób. Spróbuj za 15 minut.'); redirect(P . '?a=setup'); }
         if (!is_string($hash) || !password_verify(trim((string)($_POST['code'] ?? '')), $hash)) { note_attempt(); flash('Kod konfiguracji się nie zgadza.'); redirect(P . '?a=setup'); }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($pass) < 10) { flash('Podaj poprawny e-mail i hasło z co najmniej 10 znaków.'); redirect(P . '?a=setup'); }
+        $s = db()->prepare('SELECT id FROM users WHERE email = ?'); $s->execute([$email]);
+        if ($s->fetchColumn()) { flash('To konto już istnieje. Zaloguj się.'); redirect(P); }
         db()->prepare('INSERT INTO users (email, pass, created) VALUES (?, ?, ?)')->execute([$email, password_hash($pass, PASSWORD_DEFAULT), now()]);
-        session_regenerate_id(true); $_SESSION['uid'] = (int)db()->lastInsertId();
+        $nid = (int)db()->lastInsertId(); set_setting('setup_used', '1');
+        session_regenerate_id(true); $_SESSION['uid'] = $nid; $_SESSION['gen'] = (int)setting('sess_gen_' . $nid);
         flash('Konto gotowe. Uzupełnij numer konta bankowego w ustawieniach.');
         redirect(P . '?a=settings');
     }
@@ -332,6 +360,23 @@ if ($post) {
             set_setting('sess_gen_' . user_id(), (string)time()); $_SESSION['gen'] = time(); session_regenerate_id(true);
             flash('Hasło zmienione. Inne urządzenia zostały wylogowane.');
             redirect(P . '?a=settings');
+        case 'user_invite':
+            $em = mb_strtolower(trim((string)($_POST['email'] ?? '')));
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) { flash('!Podaj poprawny adres e-mail.'); redirect(P . '?a=settings#dostep'); }
+            $link = invite_new($em);
+            $_SESSION['invite_link'] = [$em, $link];
+            [$sj, $h, $tx] = admin_mail('Zaproszenie do panelu faktur Lumio', 'Panel faktur · zaproszenie', 'Masz dostęp do panelu', 'Ustaw hasło przyciskiem poniżej. Zalogujesz się adresem <b style="font-weight:500">' . e($em) . '</b>. Link działa przez 7 dni i można go użyć raz.', $link);
+            $h = str_replace('Otwórz w panelu', 'Ustaw hasło', $h); $tx = str_replace('Otwórz w panelu', 'Ustaw hasło', $tx);
+            $ok = false; try { $ok = send_mail([$em], $sj, $h, $tx, [], false); } catch (Throwable $e) {}
+            flash($ok ? 'Zaproszenie wysłane na ' . $em . '. Link jest też poniżej.' : 'Poczta jeszcze nie działa, więc skopiuj link poniżej i wyślij go sam.');
+            redirect(P . '?a=settings#dostep');
+        case 'user_remove':
+            $rid = (int)($_POST['uid'] ?? 0);
+            if ($rid === user_id()) { flash('!Nie możesz usunąć własnego konta.'); redirect(P . '?a=settings#dostep'); }
+            db()->prepare('DELETE FROM users WHERE id = ?')->execute([$rid]); set_setting('sess_gen_' . $rid, (string)time());
+            flash('Dostęp usunięty.'); redirect(P . '?a=settings#dostep');
+        case 'invite_cancel':
+            set_setting('invite_' . preg_replace('/[^a-f0-9]/', '', (string)($_POST['h'] ?? '')), ''); flash('Zaproszenie anulowane.'); redirect(P . '?a=settings#dostep');
         case 'logout_all':
             set_setting('sess_gen_' . user_id(), (string)time()); $_SESSION['gen'] = time(); session_regenerate_id(true); remember_cookie();
             flash('Wylogowane ze wszystkich innych urządzeń.'); redirect(P . '?a=settings#bezp');
@@ -809,7 +854,7 @@ function auth_page(string $title, string $lead, string $action, bool $setup): ne
         . '<label class="f">Hasło' . ($setup ? ' (min. 10 znaków)' : '') . '<input class="in" type="password" name="pass" autocomplete="' . ($setup ? 'new-password' : 'current-password') . '" minlength="' . ($setup ? 10 : 1) . '" required></label>'
         . ($setup ? '<label class="f">Kod konfiguracji<input class="in" name="code" autocomplete="off" required></label>' : '<label class="check"><input type="checkbox" name="remember" value="1" checked> Zapamiętaj mnie na tym urządzeniu (30 dni)</label>')
         . '<button class="btn">' . ($setup ? 'Załóż konto' : 'Zaloguj się') . icon('arrow') . '</button>'
-        . ($setup ? '' : '<button class="link forgot" formaction="' . P . '?a=forgot" formnovalidate>Nie pamiętasz loginu lub hasła?</button>') . '</form></div></body></html>';
+        . ($setup ? '' : '<button class="link forgot" formaction="' . P . '?a=forgot" formnovalidate>Nie pamiętasz loginu lub hasła?</button>' . (setting('setup_used') !== '1' ? '<a class="link forgot" href="' . P . '?a=setup">Masz kod konfiguracji? Załóż konto</a>' : '')) . '</form></div></body></html>';
     exit;
 }
 
@@ -1295,6 +1340,15 @@ function view_settings(): never {
         . '<form class="hrow" method="post" action="' . P . '?a=import" enctype="multipart/form-data" style="justify-content:flex-start;flex-wrap:wrap">' . csrf_field() . '<input class="in" type="file" name="file" accept=".json,application/json" required style="max-width:360px;padding-top:10px"><button class="btn ghost">Importuj</button></form></section>'
         . books_settings_section()
         . security_section()
+        . (function () {
+            $rows = ''; foreach (db()->query('SELECT id, email, created FROM users ORDER BY id')->fetchAll() as $u)
+                $rows .= '<li class="hrow" style="padding:10px 0;border-top:1px solid var(--line2)"><span><b style="font-weight:500">' . e($u['email']) . '</b><br><span class="mut" style="font-size:13px">' . ((int)$u['id'] === user_id() ? 'To Ty · ' : '') . 'od ' . e(pl_date(substr((string)$u['created'], 0, 10))) . '</span></span>'
+                    . ((int)$u['id'] !== user_id() ? '<form method="post" action="' . P . '?a=user_remove">' . csrf_field() . '<input type="hidden" name="uid" value="' . (int)$u['id'] . '"><button class="btn sm danger" data-confirm="Usunąć dostęp dla ' . e($u['email']) . '?" data-cyes-l="Tak, usuń">Usuń dostęp</button></form>' : '') . '</li>';
+            foreach (invites_pending() as $h => [$em, $exp]) $rows .= '<li class="hrow" style="padding:10px 0;border-top:1px solid var(--line2)"><span><b style="font-weight:500">' . e($em) . '</b><br><span class="mut" style="font-size:13px">Zaproszenie ważne do ' . e(pl_date(date('Y-m-d', $exp))) . '</span></span><form method="post" action="' . P . '?a=invite_cancel">' . csrf_field() . '<input type="hidden" name="h" value="' . e($h) . '"><button class="btn sm ghost">Anuluj</button></form></li>';
+            $last = $_SESSION['invite_link'] ?? null; unset($_SESSION['invite_link']);
+            return '<section class="card pad sec" id="dostep"><h2>Dostęp do panelu</h2><span class="mut" style="font-size:14px">Osoby, które mogą logować się do panelu. Zaproszony sam ustawia swoje hasło.</span><ul style="list-style:none;margin:8px 0 0;padding:0">' . $rows . '</ul>'
+                . ($last ? '<label class="f">Link zaproszenia dla ' . e($last[0]) . '<input class="in" readonly value="' . e($last[1]) . '" onclick="this.select()"></label>' : '')
+                . '<form class="hrow" method="post" action="' . P . '?a=user_invite" style="justify-content:flex-start;flex-wrap:wrap">' . csrf_field() . '<input class="in" type="email" name="email" placeholder="adres e-mail" required style="max-width:320px"><button class="btn ghost">Zaproś</button></form></section>'; })()
         . '<div class="cols"><section class="card pad sec wide"><h2>Hasło</h2><form class="grid3" method="post" action="' . P . '?a=password" style="align-items:end">' . csrf_field()
         . '<label class="f">Obecne hasło<input class="in" type="password" name="old" autocomplete="current-password" required></label><label class="f">Nowe hasło<input class="in" type="password" name="new" minlength="10" autocomplete="new-password" required></label><button class="btn ghost">Zmień hasło</button></form></section>'
         . '<section class="card pad sec side"><h2>Test wysyłki</h2><span class="mut" style="font-size:14px">Wyśle krótką wiadomość na adres z pola „Odpowiedzi i kopie na”.</span><form method="post" action="' . P . '?a=testmail">' . csrf_field() . '<button class="btn ghost">Wyślij test</button></form>'

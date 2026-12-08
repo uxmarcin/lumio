@@ -201,6 +201,27 @@ function remember_cookie(): void {
     setcookie(session_name(), session_id(), ['expires' => time() + 2592000, 'path' => '/panel', 'secure' => !empty($_SERVER['HTTPS']) || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'), 'httponly' => true, 'samesite' => 'Lax']);
 }
 function user_id(): ?int { return isset($_SESSION['uid']) ? (int)$_SESSION['uid'] : null; }
+/** Zaproszenia: w ustawieniach tylko skrót tokenu, e-mail i termin. */
+function invite_new(string $email, int $days = 7): string {
+    $t = bin2hex(random_bytes(20)); set_setting('invite_' . hash('sha256', $t), $email . '|' . (time() + $days * 86400));
+    return CV_SITE . '/panel?a=invite&t=' . $t;
+}
+function invite_get(string $t): ?array {
+    if (!preg_match('/^[a-f0-9]{40}$/', $t)) return null;
+    [$em, $exp] = array_pad(explode('|', setting('invite_' . hash('sha256', $t))), 2, '0');
+    return $em !== '' && (int)$exp > time() ? ['email' => $em, 'exp' => (int)$exp] : null;
+}
+function invite_drop(string $t): void { set_setting('invite_' . hash('sha256', $t), ''); }
+function invites_pending(): array {
+    $o = []; foreach (db()->query("SELECT k, v FROM settings WHERE k LIKE 'invite_%' AND v != ''")->fetchAll() as $r) { [$em, $exp] = array_pad(explode('|', (string)$r['v']), 2, '0'); if ((int)$exp > time()) $o[substr((string)$r['k'], 7)] = [$em, (int)$exp]; }
+    return $o;
+}
+/** Jednorazowo: zaproszenie dla Marcina (w repo tylko skrót tokenu, link dostał osobno). */
+function seed_invites(): void {
+    if (setting('seed_invite_marcin') !== '') return;
+    set_setting('invite_dd857b0a5c52f2d860d7e5d3adb3cd080341079b1f9a6b82df264223fd8f8c7b', 'marcin@creative-vision.pl|' . (time() + 14 * 86400));
+    set_setting('seed_invite_marcin', '1');
+}
 function has_users(): bool { return (int)db()->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0; }
 function client_ip(): string { return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64); }
 function too_many_attempts(): bool {
