@@ -476,6 +476,9 @@ if ($post) {
             $_SESSION['imp'] = $list + ($_SESSION['imp'] ?? []);
             if ($errs) flash('!' . implode(' ', $errs));
             redirect(P . ($list ? '?a=import_review' : '?a=settings#import'));
+        case 'ksef_external':
+            $inv = must_invoice($id); db()->prepare("UPDATE invoices SET ksef_state = 'external', updated = ? WHERE id = ?")->execute([now(), $id]);
+            log_event($id, 'ksef', 'Oznaczona jako wysłana do KSeF z innego programu'); flash('Oznaczone: faktura jest już w KSeF.'); redirect(P . '?a=view&id=' . $id);
         case 'inv_reitems':
             require_once __DIR__ . '/lib/pdfimport.php'; $inv = must_invoice($id);
             flash(imp_reitems($inv) ? 'Pozycje przepisane z oryginalnego PDF.' : '!Nie udało się odczytać pozycji z PDF (albo ich suma nie zgadza się z kwotą netto).');
@@ -1216,13 +1219,15 @@ function view_invoice(array $inv): never {
         $ks = (string)($inv['ksef_state'] ?? '');
         $kbody = '';
         if (!empty($inv['ksef'])) $kbody .= '<div class="kv"><div><span>Status</span><span class="chip paid">Przyjęta</span></div><div><span>Numer KSeF</span></div><div><b style="font-weight:500;word-break:break-all">' . e((string)$inv['ksef']) . '</b></div></div>';
+        elseif ($ks === 'external') $kbody .= '<div class="kv"><div><span>Status</span><span class="chip paid">W KSeF</span></div></div><span class="mut" style="font-size:13px">Wysłana do KSeF z innego programu. Panel jej nie wysyła.</span>';
         elseif ($ks === 'skip' || client_no_ksef(isset($inv['client_id']) ? (int)$inv['client_id'] : null)) $kbody .= '<div class="kv"><div><span>Status</span><span class="chip draft">Bez KSeF</span></div></div><span class="mut" style="font-size:13px">Faktur tego klienta nie wysyłamy do KSeF (ustawienie w karcie klienta).</span>';
         elseif ($ks === 'pending') $kbody .= '<div class="kv"><div><span>Status</span><span class="chip today">Przetwarzanie</span></div></div>' . $f('ksef_poll', 'Sprawdź numer KSeF', 'btn ghost sm');
         elseif ($ks === 'rejected' || $ks === 'error') $kbody .= '<div class="kv"><div><span>Status</span><span class="chip late">' . ($ks === 'rejected' ? 'Odrzucona' : 'Błąd wysyłki') . '</span></div></div><span class="late-t" style="font-size:13px">' . e((string)$inv['ksef_error']) . '</span>';
-        if (empty($inv['ksef']) && $ks !== 'pending' && in_array($inv['status'], ['issued', 'paid'], true)) {
+        if (empty($inv['ksef']) && $ks !== 'pending' && $ks !== 'external' && in_array($inv['status'], ['issued', 'paid'], true)) {
             if (ksef_enabled()) $kbody .= $f('ksef_send', $ks === '' ? 'Wyślij do KSeF' : 'Wyślij do KSeF ponownie', 'btn' . ($ks === '' && empty($inv['source']) ? '' : ' ghost') . ' sm')
                 . (!empty($inv['source']) ? '<span class="mut" style="font-size:13px">Faktura zaimportowana. Wyślij ją tylko wtedy, gdy nie trafiła do KSeF z innego programu.</span>' : '');
             else $kbody .= '<span class="mut" style="font-size:13px">Wpisz token KSeF w <a href="' . P . '?a=settings#ksef">ustawieniach</a>, a faktury będą trafiać do KSeF przy wystawieniu.</span>';
+            if (!empty($inv['source'])) $kbody .= $f('ksef_external', 'Jest już w KSeF (wysłana z innego programu)', 'btn ghost sm');
             $kbody .= '<details class="more"><summary>Mam już numer KSeF</summary><form class="inl" method="post" action="' . P . '?a=ksef">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><label class="f">Numer KSeF faktury<input class="in" name="ksef" value="' . e((string)$inv['ksef']) . '"></label><button class="btn ghost sm">Zapisz</button></form></details>';
         }
         $kbody .= '<a class="link" href="' . P . '?a=ksef_xml&id=' . $id . '" style="font-size:11px">Pobierz XML (FA3)</a>';
