@@ -121,6 +121,7 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 .btn.w{background:#fff;color:var(--ink);border-color:#fff}.btn.w:hover{background:#EDEDED;color:var(--ink)}
 .btn.o{background:transparent;color:#fff;border-color:#3A3A3A}.btn.o:hover{border-color:#fff;color:#fff}
+#potwb:disabled{background:#E5E5E3;border-color:#E5E5E3;color:#8A8A87;cursor:not-allowed}
 .doc-wrap{box-shadow:0 30px 60px -40px rgba(0,0,0,.35)}
 .pfoot{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px;color:var(--mut)}
 .pfoot a{color:var(--ink);text-decoration:none}
@@ -146,8 +147,8 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
       <span class="st <?= $status[1] ?>"><?= e($status[0]) ?></span>
       <div class="btns" style="margin-top:auto;padding-top:12px">
         <a class="btn w" href="<?= e($url) ?>?pdf=1">Pobierz PDF</a>
-        <?php if ($st !== 'paid' && empty($inv['declared_at'])): ?>
-        <form method="post" action="<?= e($url) ?>"><input type="hidden" name="do" value="declare"><button class="btn o">Zapłaciłem</button></form>
+        <?php if ($st !== 'paid' && empty($inv['confirm_file'])): ?>
+        <a class="btn o" href="<?= e($url) ?>?zaplacone=1#potwierdzenie">Zapłacone</a>
         <?php endif ?>
       </div>
     </div>
@@ -166,6 +167,14 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
     </div>
   </section>
   <?php if (isset($_GET['potw'])): ?><div class="flash" role="status"><?= $_GET['potw'] === '1' ? 'Dziękujemy! Potwierdzenie przelewu dotarło' . (($bs = block_svc($inv)) !== '' ? ', publikacja ' . e($bs) . ' została wznowiona.' : '.') : 'Nie udało się dodać pliku. Wybierz PDF albo zdjęcie do 15 MB i spróbuj jeszcze raz.' ?></div><?php endif ?>
+  <?php if (isset($_GET['zaplacone']) && $st !== 'paid' && empty($inv['confirm_file'])): $bs2 = block_svc($inv); ?>
+  <section class="card pad sec" id="potwierdzenie" style="gap:12px">
+    <h2 style="margin:0">Dziękujemy za wpłatę</h2>
+    <p class="mut" style="margin:0">Dodaj potwierdzenie przelewu z banku (PDF albo zdjęcie).<?= $bs2 !== '' ? ' Po jego dodaniu publikacja ' . e($bs2) . ' zostanie odblokowana od razu.' : '' ?></p>
+    <form method="post" action="<?= e($url) ?>" enctype="multipart/form-data" class="hrow" style="justify-content:flex-start;flex-wrap:wrap;gap:10px"><input type="hidden" name="do" value="confirm"><input class="in" id="potwf" type="file" name="potw" accept=".pdf,image/*" required style="max-width:380px;padding-top:10px"><button class="btn" id="potwb" disabled><?= $bs2 !== '' ? 'Odblokuj usługi' : 'Wyślij potwierdzenie' ?></button></form>
+  </section>
+  <script>(function(){var f=document.getElementById('potwf'),b=document.getElementById('potwb');if(!f||!b)return;f.addEventListener('change',function(){b.disabled=!f.files.length;});})();</script>
+  <?php endif ?>
   <?php if (!empty($inv['confirm_file']) && $st !== 'paid'): ?>
   <section class="card pad sec" id="potwierdzenie"><p style="margin:0">Potwierdzenie przelewu dotarło <?= e(pl_date(substr((string)$inv['unblocked_at'], 0, 10))) ?>. Dziękujemy.</p></section>
   <?php endif ?>
