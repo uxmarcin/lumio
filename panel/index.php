@@ -217,6 +217,13 @@ if ($post) {
             if ($ok) log_event($id, 'preview', 'Podgląd maila („' . $sj . '”) wysłany na ' . $to);
             flash($ok ? 'Podgląd wysłany na ' . $to . '. Klient nic nie dostał.' : '!Nie udało się wysłać podglądu: ' . mail_last_error());
             redirect(P . '?a=view&id=' . $id);
+        case 'inv_email': // zmiana adresu klienta na fakturze bez wysyłania czegokolwiek
+            $inv = must_invoice($id); $em = trim((string)($_POST['email'] ?? ''));
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) { flash('!Ten adres e-mail wygląda na niepoprawny.'); redirect(P . '?a=view&id=' . $id); }
+            $b = $inv['buyer']; $b['email'] = $em;
+            db()->prepare('UPDATE invoices SET buyer = ?, updated = ? WHERE id = ?')->execute([json_encode($b, JSON_UNESCAPED_UNICODE), now(), $id]);
+            if ($inv['client_id']) db()->prepare('UPDATE clients SET email = ?, updated = ? WHERE id = ?')->execute([$em, now(), $inv['client_id']]);
+            log_event($id, 'edit', 'Adres e-mail klienta: ' . $em); flash('Zapisano adres ' . $em . '.'); redirect(P . '?a=view&id=' . $id);
         case 'set_email':
             $inv = must_invoice($id);
             $em = trim((string)($_POST['email'] ?? ''));
