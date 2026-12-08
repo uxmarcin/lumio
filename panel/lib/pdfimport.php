@@ -122,7 +122,50 @@ function inv_pdf_parse(string $data): array {
         if ($r['net'] === null && $r['gross'] !== null && preg_match('/odwrotne obci[ąa][żz]enie|reverse charge|zwolnion/iu', $txt)) { $r['net'] = $r['gross']; $r['vat'] = 0; }
     }
     if (preg_match('/Zap[łl]acono\s*:?\s*([\d \.,]+)/iu', $txt, $pm) && $r['gross'] && imp_amount($pm[1]) === $r['gross']) $r['paid'] = true;
+    $r['items'] = imp_items($lines, $r['net']);
     return $r;
+}
+
+/** Pozycje do zapisu: odczytane z PDF albo jedna pozycja „Zgodnie z fakturą”, gdy tabeli nie udało się odczytać. */
+function imp_items_final(array $items, string $num, int $net, string $rate): array {
+    if (!$items) return [['name' => 'Zgodnie z fakturą ' . $num, 'desc' => '', 'qty' => 1, 'unit' => 'usł.', 'price' => $net, 'vat' => $rate]];
+    return array_map(fn($it) => ['name' => (string)$it['name'], 'desc' => (string)($it['desc'] ?? ''), 'qty' => $it['qty'] == (int)$it['qty'] ? (int)$it['qty'] : (float)$it['qty'], 'unit' => (string)($it['unit'] ?: 'usł.'), 'price' => (int)$it['price'], 'vat' => (string)($it['vat'] ?? $rate)], $items);
+}
+/** Ponowny odczyt pozycji z oryginalnego PDF zaimportowanej faktury. */
+function imp_reitems(array $inv): bool {
+    if (empty($inv['orig']) || !is_file(CV_DATA . '/' . $inv['orig'])) return false;
+    $p = inv_pdf_parse((string)file_get_contents(CV_DATA . '/' . $inv['orig']));
+    if (empty($p['items'])) return false;
+    $rate = (int)$inv['net'] ? (int)round((int)$inv['vat'] / (int)$inv['net'] * 100) : 0; $rate = in_array($rate, [23, 8, 5, 0], true) ? (string)$rate : 'np';
+    $items = imp_items_final($p['items'], (string)$inv['number'], (int)$inv['net'], $rate);
+    db()->prepare('UPDATE invoices SET items = ?, updated = ? WHERE id = ?')->execute([json_encode($items, JSON_UNESCAPED_UNICODE), now(), $inv['id']]);
+    log_event((int)$inv['id'], 'edit', 'Pozycje odczytane z oryginalnego PDF');
+    return true;
+}
+
+/** Pozycje faktury z tabeli: „1. Nazwa usługi 16 godz. 150,00 23% 2 400,00”. Zwraca [] gdy suma netto się nie zgadza. */
+function imp_items(array $lines, ?int $net): array {
+    $units = 'szt\.?|sztuk[ai]?|usł\.?|usługa|godz\.?|h|kpl\.?|komplet|m-c|mies\.?|miesiąc|km|m2|m²|m3|mb|m|kg|dni|dzień|osob\.?|os\.|egz\.?|op\.?|szt|ryczałt|pakiet|projekt';
+    $start = null; foreach ($lines as $k => $l) if (preg_match('/^(Lp\.?|L\.p\.|No\.)\s/iu', $l)) { $start = $k + 1; break; }
+    if ($start === null) return [];
+    $out = []; $cur = null;
+    foreach (array_slice($lines, $start) as $l) {
+        if (preg_match('/^(Razem|Suma|Ogółem|PODSUMOWANIE|SUMMARY|Forma płatności|Sposób zapłaty|Do zapłaty|Stawka VAT|W tym|Uwagi|Total)\b/iu', $l)) break;
+        if (preg_match('/^(\d{1,3})\.?\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s*(' . $units . ')(?=\s|$)\s*(.*)$/iu', $l, $m)) {
+            $rest = $m[5]; $am = imp_amounts($rest); if (!$am) { if ($cur) $cur['desc'] .= ($cur['desc'] !== '' ? ' ' : '') . $l; continue; }
+            $vat = preg_match('/(\d{1,2})\s?%/u', $rest, $vm) ? $vm[1] : (preg_match('/\b(zw|np|oo)\b/iu', $rest, $vm) ? strtolower($vm[1]) : null);
+            if ($cur) $out[] = $cur;
+            $cur = ['name' => trim($m[2]), 'desc' => '', 'qty' => (float)str_replace(',', '.', $m[3]), 'unit' => rtrim($m[4], '.') . (str_ends_with($m[4], '.') || in_array(mb_strtolower($m[4]), ['szt', 'usł', 'godz', 'kpl', 'mies', 'egz', 'op', 'osob'], true) ? '.' : ''), 'price' => $am[0], 'vat' => $vat, 'line_net' => count($am) > 1 ? $am[count($am) - ($vat !== null && count($am) > 2 ? 2 : 1)] : $am[0]];
+            continue;
+        }
+        // linia ciągnąca opis poprzedniej pozycji (bez tłumaczeń z faktur dwujęzycznych)
+        if ($cur && !preg_match('/^(jedn\.|netto|brutto|Unit|Net|Qty|Type of)\b/iu', $l) && !imp_amounts($l)) $cur['desc'] .= ($cur['desc'] !== '' ? "\n" : '') . $l;
+    }
+    if ($cur) $out[] = $cur;
+    if (!$out) return [];
+    $sum = 0; foreach ($out as $it) $sum += (int)round($it['qty'] * $it['price']);
+    if ($net !== null && abs($sum - $net) > count($out)) return [];
+    return array_map(fn($it) => ['name' => mb_substr($it['name'], 0, 300), 'desc' => mb_substr($it['desc'], 0, 1000), 'qty' => $it['qty'], 'unit' => $it['unit'], 'price' => $it['price'], 'vat' => $it['vat']], $out);
 }
 
 /** Sprzedaż czy koszt: po NIP-ie firmy z ustawień, a gdy go brak, po nazwie. */
@@ -166,6 +209,7 @@ function imp_review_row(string $k, array $r): string {
     $cur = '<select class="in" name="r[' . $k . '][currency]">' . implode('', array_map(fn($c) => '<option' . ($c === $p['currency'] ? ' selected' : '') . '>' . $c . '</option>', ['PLN', 'EUR', 'USD', 'GBP', 'CHF'])) . '</select>';
     return '<section class="card pad sec imp-r"><div class="hrow" style="flex-wrap:wrap;gap:12px"><h2 style="margin:0;font-size:17px;word-break:break-all">' . e(preg_replace('/^[a-f0-9]{8}-/', '', $r['file'])) . '</h2><a class="link" target="_blank" href="' . P . '?a=imp_file&k=' . $k . '">Podgląd PDF</a></div>'
         . ($warn ? '<p class="mut" style="margin:0;color:#B54708">' . e(implode(' ', $warn)) . '</p>' : '')
+        . (!empty($p['items']) ? '<ul class="mut" style="margin:0;padding-left:18px;font-size:14px">' . implode('', array_map(fn($it) => '<li>' . e($it['name']) . ' · ' . e((string)$it['qty']) . ' ' . e($it['unit']) . ' × ' . e(number_format($it['price'] / 100, 2, ',', ' ')) . '</li>', $p['items'])) . '</ul>' : '<p class="mut" style="margin:0;font-size:14px">Pozycji nie udało się odczytać. Przy sprzedaży zapiszemy jedną pozycję „Zgodnie z fakturą”.</p>')
         . '<div class="grid3"><label class="f">Rodzaj' . $sel . '</label><label class="f">Numer faktury' . $in('number', $p['number']) . '</label><label class="f">Data wystawienia' . $in('issue_date', $p['issue_date'], ' type="date"') . '</label>'
         . '<label class="f"><span data-lab="' . $k . '">' . ($kind === 'sale' ? 'Nabywca' : 'Sprzedawca') . '</span>' . $in('name', $other['name'] ?? '') . '</label><label class="f">NIP' . $in('nip', $other['nip'] ?? '') . '</label><label class="f">Termin płatności' . $in('due_date', $p['due_date'], ' type="date"') . '</label>'
         . '<label class="f">Netto' . $in('net', $mv($p['net']), ' inputmode="decimal"') . '</label><label class="f">VAT' . $in('vat', $mv($p['vat']), ' inputmode="decimal"') . '</label><label class="f">Brutto' . $in('gross', $mv($p['gross']), ' inputmode="decimal"') . '</label>'
@@ -211,7 +255,7 @@ function imp_commit(array $rows): array {
         $orig = 'orig/' . $k . '.pdf'; rename($file, CV_DATA . '/' . $orig);
         $buyer = client_from($party);
         $rate = $net ? (int)round((int)$vat / $net * 100) : 0; $rate = in_array($rate, [23, 8, 5, 0], true) ? (string)$rate : ($vat ? '23' : 'np');
-        $items = [['name' => 'Zgodnie z fakturą ' . $num, 'desc' => '', 'qty' => 1, 'unit' => 'usł.', 'price' => (int)$net, 'vat' => $rate]];
+        $items = imp_items_final((array)($r['p']['items'] ?? []), $num, (int)$net, $rate);
         $cid = null;
         if ($buyer['name'] !== '') {
             $nd = preg_replace('/\D/', '', $buyer['nip']);

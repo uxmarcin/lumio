@@ -476,6 +476,10 @@ if ($post) {
             $_SESSION['imp'] = $list + ($_SESSION['imp'] ?? []);
             if ($errs) flash('!' . implode(' ', $errs));
             redirect(P . ($list ? '?a=import_review' : '?a=settings#import'));
+        case 'inv_reitems':
+            require_once __DIR__ . '/lib/pdfimport.php'; $inv = must_invoice($id);
+            flash(imp_reitems($inv) ? 'Pozycje przepisane z oryginalnego PDF.' : '!Nie udało się odczytać pozycji z PDF (albo ich suma nie zgadza się z kwotą netto).');
+            redirect(P . '?a=view&id=' . $id);
         case 'import_commit':
             require_once __DIR__ . '/lib/pdfimport.php';
             [$sn, $cn, $skn, $errs] = imp_commit((array)($_POST['r'] ?? []));
@@ -1224,6 +1228,7 @@ function view_invoice(array $inv): never {
         $kbody .= '<a class="link" href="' . P . '?a=ksef_xml&id=' . $id . '" style="font-size:11px">Pobierz XML (FA3)</a>';
         $ksef = '<div class="card pad sec" id="ksef"><h2>KSeF</h2>' . $kbody . '</div>';
     }
+    if (!empty($inv['orig'])) $ksef .= '<div class="card pad sec"><h2>Oryginał PDF</h2><span class="mut" style="font-size:13px">Faktura zaimportowana z PDF. Pozycje i kwoty pochodzą z tego pliku.</span><a class="link" href="' . P . '?a=pdf&id=' . $id . '" target="_blank">Otwórz oryginał</a>' . $f('inv_reitems', 'Odczytaj pozycje z PDF jeszcze raz', 'btn ghost sm') . '</div>';
     $danger = '';
     if ($inv['status'] === 'draft') $danger = $f('delete', !empty($inv['proforma']) ? 'Usuń proformę' : 'Usuń szkic', 'link', '');
     elseif (can_delete($inv)) $danger = '<details class="more" id="usun"><summary>Usuń fakturę</summary><span class="mut" style="font-size:13px;display:block;margin-bottom:10px">' . (is_last_number($inv) ? 'To ostatni numer w miesiącu, więc zniknie bez luki w numeracji, a numer wróci do użycia.' : 'To nie jest ostatni numer w miesiącu, więc w numeracji zostanie luka. Księgowa może o nią zapytać.') . ' Usunięcia nie da się cofnąć. Jeśli klient już ją dostał, lepiej wystaw korektę.</span>' . $f('delete', 'Usuń fakturę ' . $inv['number'], 'btn danger') . '</details>';
