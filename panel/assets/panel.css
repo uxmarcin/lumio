@@ -1,9 +1,8 @@
-@font-face{font-family:Jost;font-style:normal;font-weight:100 900;font-display:swap;src:url(/panel/assets/mail/jost-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:Jost;font-style:normal;font-weight:100 900;font-display:swap;src:url(/panel/assets/mail/jost-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(/panel/assets/font/inter-400.woff) format("woff")}@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(/panel/assets/font/inter-500.woff) format("woff")}@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(/panel/assets/font/inter-600.woff) format("woff")}@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(/panel/assets/font/inter-700.woff) format("woff")}
 :root{--ink:#0B0B0B;--mut:#6B6B6B;--line:#E6E4DF;--line2:#EFEDE8;--bg:#F5F4F1;--red:#B42318;--green:#1DB954;--grad:linear-gradient(90deg,#36E092,#36E092)}
 *{box-sizing:border-box;border-radius:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;font-family:Jost,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5}
+body{margin:0;font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5}
 a{color:var(--ink)}a:hover{color:#3E63EF}
 button,input,select,textarea{font:inherit;color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -974,3 +973,29 @@ html.loading .main{opacity:.55;transition:opacity .25s .15s}
 .editw svg{flex:0 0 18px;width:18px;height:18px;margin-top:1px}
 .ia.off{color:var(--red)}
 .ia.off:hover{color:var(--red)}
+/* ===== Lumio: marka (czerń #040404, zieleń #36E092, Inter, przyciski-pigułki) ===== */
+:root{--ink:#040404;--lg:#36E092;--lgh:#2BCB80;--line:#E5E5E3;--line2:#EEEEEC;--bg:#F4F4F2}
+body{letter-spacing:-.005em}
+h1,h2,.hk-v,.kpi .v{letter-spacing:-.02em}
+.top h1{font-weight:700}
+.top .k,.nav .lbl{color:#1FA868;letter-spacing:.14em;font-weight:600}
+.nav .lbl{color:var(--lg)}
+.nav .brand img{height:30px}
+.nav .grp a{border-radius:12px;border-left:0}
+.nav .grp a.on{background:#151515;color:#fff;box-shadow:inset 3px 0 0 var(--lg)}
+.nav .grp a.on svg{color:var(--lg)}
+.btn{border-radius:999px;background:var(--lg);border-color:var(--lg);color:var(--ink);font-weight:600}
+.btn:hover{background:var(--lgh);border-color:var(--lgh);color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:#D6D6D3}
+.btn.ghost:hover{border-color:var(--ink);background:#fff}
+.btn.danger{border-radius:999px}
+.upd .btn,.pushask .btn{border-radius:999px}
+.card,.mdlg,.kpi,.hk{border-radius:16px}
+
+.in,select.in,textarea.in{border-radius:10px}
+.months a,.pills button,.seg a,.seg button{border-radius:999px}
+.months a.on{background:var(--ink);color:var(--lg)}
+.tabs a.on{border-bottom-color:var(--lg)}
+.hk.dark::after,.kpi.dark::after{background:var(--lg)}
+a.link,.link{text-decoration-color:var(--lg)}
+@media (max-width:900px){.nav .grp a.on{box-shadow:none}.nav .grp a.on svg{color:var(--lg)}}

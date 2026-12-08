@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/push.php';
 
-const MF = "font-family:Jost,'Helvetica Neue',Helvetica,Arial,sans-serif;";
+const MF = "font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;";
 const MM = MF;
 
 /** Wspólny szkielet maila: czarny nagłówek z logo, gradient, biała treść. $rows: gotowe wiersze <tr>…</tr>. */
@@ -13,10 +13,9 @@ function mail_layout(string $title, string $pre, string $rows, bool $system = fa
     $phone = setting('seller_phone'); $mail = setting('seller_email');
     return '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . e($title) . '</title>'
-        . '<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">'
+        . '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">'
         . '<style>'
-        . '@font-face{font-family:Jost;font-style:normal;font-weight:300 700;src:url(' . CV_SITE . '/panel/assets/mail/jost-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+20A0-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}'
-        . '@font-face{font-family:Jost;font-style:normal;font-weight:300 700;src:url(' . CV_SITE . '/panel/assets/mail/jost-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}'
+        . '@font-face{font-family:Inter;font-style:normal;font-weight:400;src:url(' . CV_SITE . '/panel/assets/font/inter-400.woff) format("woff")}@font-face{font-family:Inter;font-style:normal;font-weight:500;src:url(' . CV_SITE . '/panel/assets/font/inter-500.woff) format("woff")}@font-face{font-family:Inter;font-style:normal;font-weight:600;src:url(' . CV_SITE . '/panel/assets/font/inter-600.woff) format("woff")}'
         . 'body{margin:0;padding:0;background:#F1F1EF}a{color:#0B0B0B}'
         . '@media screen and (-webkit-min-device-pixel-ratio:0){.gt{background:linear-gradient(90deg,#128A52,#128A52);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent!important}}'
         . '@media (max-width:620px){.w{width:100%!important}.p{padding-left:24px!important;padding-right:24px!important}.h{font-size:34px!important;line-height:38px!important}.b a{display:block!important}.lab{display:block!important;width:auto!important;padding-bottom:0!important}.val{display:block!important;padding-top:4px!important;text-align:left!important;border-top:0!important}}</style>'
@@ -24,7 +23,7 @@ function mail_layout(string $title, string $pre, string $rows, bool $system = fa
         . '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' . e($pre) . '</div>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F1F1EF" style="background:#F1F1EF"><tr><td align="center" style="padding:32px 12px">'
         . '<table role="presentation" class="w" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:640px;max-width:640px;background:#FFFFFF">'
-        . '<tr><td class="p" bgcolor="#0B0B0B" style="background:#0B0B0B;padding:44px 48px"><a href="' . CV_SITE . '" style="text-decoration:none"><img src="' . $img . 'logo-white.png" width="230" alt="lumio" style="display:block;width:230px;height:auto;border:0"></a></td></tr>'
+        . '<tr><td class="p" bgcolor="#040404" style="background:#040404;padding:44px 48px"><a href="' . CV_SITE . '" style="text-decoration:none"><img src="' . $img . 'logo-white.png" width="200" alt="lumio agency" style="display:block;width:200px;height:auto;border:0"></a></td></tr>'
         . '<tr><td style="font-size:0;line-height:0"><img src="' . $img . 'gradient.png" width="640" height="4" alt="" style="display:block;width:100%;height:4px;border:0"></td></tr>'
         . $rows
         . '<tr><td class="p" style="padding:0 48px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #E6E4DF;font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>'
@@ -44,8 +43,8 @@ function m_h1(string $a, string $b = ''): string {
 }
 function m_text(string $html, int $top = 30): string { return '<tr><td class="p" style="padding:' . $top . 'px 48px 0 48px;' . MF . 'font-size:18px;line-height:30px;color:#1F1F1F">' . $html . '</td></tr>'; }
 function m_button(string $href, string $label): string {
-    return '<tr><td class="p b" style="padding:36px 48px 0 48px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#0B0B0B" style="background:#0B0B0B">'
-        . '<a href="' . e($href) . '" style="display:inline-block;padding:19px 34px;' . MF . 'font-size:16px;line-height:20px;font-weight:500;color:#FFFFFF;text-decoration:none;text-align:center">' . e($label) . ' &rarr;</a>'
+    return '<tr><td class="p b" style="padding:36px 48px 0 48px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#36E092" style="background:#36E092;border-radius:999px">'
+        . '<a href="' . e($href) . '" style="display:inline-block;padding:18px 34px;border-radius:999px;' . MF . 'font-size:16px;line-height:20px;font-weight:600;color:#040404;text-decoration:none;text-align:center">' . e($label) . ' &rarr;</a>'
         . '</td></tr></table></td></tr>';
 }
 /** Sekcja z tytułem i wierszami [etykieta, wartość, wyróżnij?] jak „Dane zgłoszenia”. */

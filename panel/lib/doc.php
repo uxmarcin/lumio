@@ -79,14 +79,14 @@ function invoice_doc(array $inv, string $asset, bool $pdf = false, bool $online 
     if (!$pdf) return '<style>' . $css . '</style>' . $h;
     return '<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>' . ($Q ? 'Wycena ' : 'Faktura ') . e($num) . '</title><style>'
         . '@page{margin:14mm 0 0}@page :first{margin-top:0}'
-        . '@font-face{font-family:"Jost";font-weight:400;src:url("' . CV_ROOT . '/fonts/Jost-400.ttf") format("truetype")}'
-        . '@font-face{font-family:"Jost";font-weight:500;src:url("' . CV_ROOT . '/fonts/Jost-500.ttf") format("truetype")}'
-        . '@font-face{font-family:"Jost";font-weight:700;src:url("' . CV_ROOT . '/fonts/Jost-500.ttf") format("truetype")}'
-        . 'body{margin:0;font-family:Jost}' . $css . '.fv,.fv *{font-family:Jost !important}' . '.fv{padding:13mm 14mm 24mm;box-shadow:none;max-width:none;background:transparent}.fv .hd td{padding-bottom:12px}.fv .meta td{padding:10px 10px 10px 0}.fv .par td{padding:12px 16px 10px 0}.fv .its td{padding:8px 0 8px 16px}.fv .its th{padding-left:16px}.fv .its th.lp,.fv .its td.lp{padding-left:0}.fv .sum{margin:10px 0 12px auto}.fv .pay td{padding:15px 20px}.fv .online{margin-top:10px}.fv .nt{margin-top:10px;padding-top:8px}.pf{position:fixed;left:14mm;width:182mm;bottom:9mm;height:12mm;border-top:1px solid #E6E4DF;padding-top:3mm;font-family:Jost;color:#0B0B0B}.pf .l{font-size:11pt;font-weight:500}.pf .rr{position:absolute;right:0;top:3mm;text-align:right;font-size:9pt;color:#6B6B6B;line-height:1.35}</style></head><body>' . $h . '<div class="pf"><div class="l">' . $thanks . '</div><div class="rr">' . e($s['seller_name']) . ' · lumioagency.pl</div></div></body></html>';
+        . '@font-face{font-family:"Inter";font-weight:400;src:url("' . CV_ROOT . '/fonts/Inter-400.ttf") format("truetype")}'
+        . '@font-face{font-family:"Inter";font-weight:500;src:url("' . CV_ROOT . '/fonts/Inter-500.ttf") format("truetype")}'
+        . '@font-face{font-family:"Inter";font-weight:700;src:url("' . CV_ROOT . '/fonts/Inter-700.ttf") format("truetype")}'
+        . 'body{margin:0;font-family:Inter}' . $css . '.fv,.fv *{font-family:Inter !important}' . '.fv{padding:13mm 14mm 24mm;box-shadow:none;max-width:none;background:transparent}.fv .hd td{padding-bottom:12px}.fv .meta td{padding:10px 10px 10px 0}.fv .par td{padding:12px 16px 10px 0}.fv .its td{padding:8px 0 8px 16px}.fv .its th{padding-left:16px}.fv .its th.lp,.fv .its td.lp{padding-left:0}.fv .sum{margin:10px 0 12px auto}.fv .pay td{padding:15px 20px}.fv .online{margin-top:10px}.fv .nt{margin-top:10px;padding-top:8px}.pf{position:fixed;left:14mm;width:182mm;bottom:9mm;height:12mm;border-top:1px solid #E6E4DF;padding-top:3mm;font-family:Inter;color:#0B0B0B}.pf .l{font-size:11pt;font-weight:500}.pf .rr{position:absolute;right:0;top:3mm;text-align:right;font-size:9pt;color:#6B6B6B;line-height:1.35}</style></head><body>' . $h . '<div class="pf"><div class="l">' . $thanks . '</div><div class="rr">' . e($s['seller_name']) . ' · lumioagency.pl</div></div></body></html>';
 }
 
 function invoice_css(string $asset): string {
-    return '.fv{font-family:Jost,"Helvetica Neue",Arial,sans-serif;color:#0B0B0B;background:#fff;font-size:10pt;line-height:1.35;position:relative;padding:44px 48px 36px;box-sizing:border-box}'
+    return '.fv{font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#0B0B0B;background:#fff;font-size:10pt;line-height:1.35;position:relative;padding:44px 48px 36px;box-sizing:border-box}'
         . '.fv table{width:100%;border-collapse:collapse}.fv td,.fv th{vertical-align:top;padding:0}'
         . '.fv .r{text-align:right}.fv .nw{white-space:nowrap}.fv .g{color:#6B6B6B}.fv .sm{font-size:10pt}.fv .xs{font-size:8.5pt}'
         . '.fv .grad{height:3px;background:url("' . $asset . 'gradient.png") 0 0/100% 100% no-repeat}'

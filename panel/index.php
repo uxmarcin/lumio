@@ -768,7 +768,7 @@ function imore(array $items, string $label = 'Więcej'): string {
 function head(string $title): string {
     $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
     return '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-        . '<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0B0B0B"><title>' . e($title) . ' · Faktury Lumio</title>'
+        . '<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#040404"><title>' . e($title) . ' · Faktury Lumio</title>'
         . '<link rel="icon" href="/favicon.ico"><link rel="manifest" href="' . P . '/manifest.webmanifest"><link rel="apple-touch-icon" href="' . P . '/assets/apple-touch-icon.png">'
         . '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Faktury Lumio">'
         . '<style>html{background:#fff}@view-transition{navigation:auto}#boot{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#fff}#boot i{width:120px;height:3px;background:linear-gradient(90deg,#36E092,#36E092);animation:bootp 1s ease-in-out infinite alternate}@keyframes bootp{from{transform:scaleX(.2);opacity:.5}to{transform:scaleX(1);opacity:1}}</style>'
@@ -1391,7 +1391,7 @@ function view_mail(): never {
         $html = $m['html'];
         foreach ($m['att'] as $a) if (!empty($a[3]) && str_starts_with((string)$a[1], 'image/')) $html = str_ireplace('cid:' . $a[3], 'data:' . $a[1] . ';base64,' . base64_encode((string)$a[2]), $html);
         $html = preg_replace('#<(script|iframe|object|embed|form)[^>]*>.*?</\1>#is', '', $html);
-        $content = '<iframe class="mframe" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="' . e('<base target="_blank"><style>body{font-family:Jost,Arial,sans-serif;margin:0;padding:0;color:#0B0B0B}img{max-width:100%;height:auto}</style>' . $html) . '"></iframe>';
+        $content = '<iframe class="mframe" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="' . e('<base target="_blank"><style>body{font-family:Inter,Arial,sans-serif;margin:0;padding:0;color:#0B0B0B}img{max-width:100%;height:auto}</style>' . $html) . '"></iframe>';
     } else $content = '<div class="mtext">' . nl2br(e($m['text'])) . '</div>';
     $quote = 'Dnia ' . ($ts ? date('d.m.Y H:i', $ts) : '') . ' ' . $fn . ' <' . $fa . '> napisał(a):' . "\n" . mb_substr($m['text'], 0, 3000);
     $re = preg_match('/^re:/i', $subj) ? $subj : 'Re: ' . $subj;
