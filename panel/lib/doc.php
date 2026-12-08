@@ -69,7 +69,7 @@ function invoice_doc(array $inv, string $asset, bool $pdf = false, bool $online 
         . '<table class="sum"><tr><td>' . $L('Razem netto', 'Total net') . '</td><td class="r">' . money((int)$inv['net'], $cur) . '</td></tr>' . $vatRows
         . '<tr class="tot"><td>' . $L('Razem brutto', 'Total') . '</td><td class="r">' . money((int)$inv['gross'], $cur) . '</td></tr></table>'
         . '<table class="pay"><tr>' . $payBox . '</tr></table><div class="grad"></div>'
-        . (!$Q && $online && $inv['status'] !== 'draft' && !empty($inv['token']) ? '<table class="online"><tr><td class="ol">' . $L('Fakturę, PDF i dane do przelewu masz też online.', 'View the invoice online.') . '</td><td class="r"><a class="obtn" href="' . e(pay_url($inv)) . '">' . ($bi ? 'View invoice online' : 'Zobacz fakturę online') . '</a></td></tr></table>' : '')
+        . (!$Q && $online && $inv['status'] !== 'draft' && !empty($inv['token']) ? '<table class="online"><tr><td class="ol">' . '' . '</td><td class="r"><a class="obtn" href="' . e(pay_url($inv)) . '">' . ($bi ? 'View invoice online' : 'Zobacz fakturę online') . '</a></td></tr></table>' : '')
         . ($np ? '<div class="nt"><div class="g">' . $L('Odwrotne obciążenie', 'Reverse charge') . '</div>Do rozliczenia podatku VAT zobowiązany jest nabywca usługi (odwrotne obciążenie).' . ($bi ? '<br><span class="en2">VAT to be accounted for by the recipient of the service (reverse charge).</span>' : '') . '</div>' : '')
         . (trim((string)$inv['notes']) !== '' ? '<div class="nt"><div class="g">' . $L('Uwagi', 'Notes') . '</div>' . nl2br(e((string)$inv['notes'])) . '</div>' : '')
         . (!$Q && ($qrUrl = ksef_qr_url($inv)) ? '<table class="qr"><tr><td class="qi"><img src="' . qr_png_datauri($qrUrl, 4) . '" alt="Kod QR KSeF"><div class="ql">' . e($ksef !== '' ? $ksef : 'OFFLINE') . '</div></td><td class="qt"><div class="g">' . $L('Weryfikacja w KSeF', 'KSeF verification') . '</div>' . ($ksef !== '' ? $L('Numer KSeF', 'KSeF number') . ': <strong>' . e($ksef) . '</strong><br>' : '') . '<span class="g">' . $L('Zeskanuj kod, aby sprawdzić fakturę w Krajowym Systemie e-Faktur.', 'Scan the code to verify the invoice in the National e-Invoicing System.') . '</span></td></tr></table>'
@@ -105,7 +105,7 @@ function invoice_css(string $asset): string {
 
 /** PDF jako string. */
 function invoice_pdf(array $inv): string {
-    if (!empty($inv['orig']) && is_file(CV_DATA . '/' . $inv['orig'])) return (string)file_get_contents(CV_DATA . '/' . $inv['orig']); // zaimportowana z PDF: oryginał
+    if (!empty($inv['orig']) && !str_starts_with((string)$inv['orig'], 'off:') && is_file(CV_DATA . '/' . $inv['orig'])) return (string)file_get_contents(CV_DATA . '/' . $inv['orig']); // zaimportowana z PDF: oryginał
     require_once __DIR__ . '/pdf.php';
     return render_pdf(invoice_doc($inv, CV_ROOT . '/assets/', true));
 }

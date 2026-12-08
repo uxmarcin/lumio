@@ -216,12 +216,6 @@ function invites_pending(): array {
     $o = []; foreach (db()->query("SELECT k, v FROM settings WHERE k LIKE 'invite_%' AND v != ''")->fetchAll() as $r) { [$em, $exp] = array_pad(explode('|', (string)$r['v']), 2, '0'); if ((int)$exp > time()) $o[substr((string)$r['k'], 7)] = [$em, (int)$exp]; }
     return $o;
 }
-/** Jednorazowo: zaproszenie dla Marcina (w repo tylko skrót tokenu, link dostał osobno). */
-function seed_invites(): void {
-    if (setting('seed_invite_marcin') !== '') return;
-    set_setting('invite_dd857b0a5c52f2d860d7e5d3adb3cd080341079b1f9a6b82df264223fd8f8c7b', 'marcin@creative-vision.pl|' . (time() + 14 * 86400));
-    set_setting('seed_invite_marcin', '1');
-}
 function has_users(): bool { return (int)db()->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0; }
 function client_ip(): string { return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64); }
 function too_many_attempts(): bool {
@@ -465,7 +459,7 @@ function reminder_plan(array $inv): array {
     return $p;
 }
 function reminder_label(string $k): string {
-    return ['new' => 'Mail z fakturą', 'before' => 'Przypomnienie przed terminem', 'due' => 'Termin mija dziś', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie do zapłaty', 'manual' => 'Przypomnienie wysłane ręcznie'][$k] ?? $k;
+    return ['new' => 'Mail z fakturą', 'before' => 'Przypomnienie przed terminem', 'due' => 'Termin mija dziś', 'overdue' => 'Zawiadomienie: termin płatności minął', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie do zapłaty', 'manual' => 'Przypomnienie wysłane ręcznie'][$k] ?? $k;
 }
 
 /** Odsetki ustawowe za opóźnienie w transakcjach handlowych (proste, dziennie), w groszach. */

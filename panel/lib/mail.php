@@ -113,6 +113,17 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
                 . m_text($hello . 'dziś mija termin płatności za fakturę ' . e($num) . '. Jeśli przelew już wyszedł, zignoruj tę wiadomość. Dziękujemy.')
                 . m_box($box) . m_button($url, 'Zobacz fakturę');
             break;
+        case 'overdue': // formalne zawiadomienie o upływie terminu płatności
+            $iss = pl_date((string)($inv['issue_date'] ?: today()));
+            $subj = 'Upłynął termin płatności faktury ' . $num;
+            $pre = 'Zawiadomienie o upływie terminu płatności faktury ' . $num . ' na kwotę ' . $gross . '.';
+            $rows = m_kicker('Zawiadomienie o upływie terminu płatności · ' . $num) . m_h1('Termin płatności', 'upłynął')
+                . m_text('Szanowni Państwo,<br><br>informujemy, że w dniu ' . e($due) . ' upłynął termin płatności faktury VAT nr ' . e($num) . ' z dnia ' . e($iss) . ' na kwotę ' . e($gross) . '. Do dnia sporządzenia niniejszej wiadomości należność nie została uregulowana.<br><br>'
+                    . 'Wzywamy do niezwłocznej zapłaty pełnej kwoty należności na rachunek bankowy wskazany poniżej.<br><br>'
+                    . 'Zgodnie z art. 7 ust. 1 ustawy z dnia 8 marca 2013 r. o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych od dnia następującego po dniu upływu terminu płatności przysługują nam odsetki ustawowe za opóźnienie w transakcjach handlowych, a na podstawie art. 10 tej ustawy rekompensata za koszty odzyskiwania należności.<br><br>'
+                    . 'Jeżeli płatność została już dokonana, prosimy o zignorowanie niniejszej wiadomości.')
+                . m_box([['Faktura', $num], ['Data wystawienia', $iss], ['Termin płatności', $due], ['Do zapłaty', $gross, true]]) . m_button($url, 'Zobacz fakturę');
+            break;
         case 'w1':
             $late = -$left;
             $subj = 'Wezwanie do zapłaty: faktura ' . $num;
@@ -233,7 +244,7 @@ function send_invoice_mail(array $inv, string $kind): bool {
     $b = $inv['buyer'];
     $to = array_merge([(string)($b['email'] ?? '')], preg_split('/[\s,;]+/', (string)($b['cc'] ?? '')) ?: []);
     [$subj, $html, $text] = invoice_mail($inv, $kind, true);
-    $att = in_array($kind, ['new', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
+    $att = in_array($kind, ['new', 'overdue', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
     $ok = send_mail($to, $subj, $html, $text, $att);
     log_event((int)$inv['id'], $ok ? 'mail' : 'error', ($ok ? '' : 'Nie udało się wysłać: ') . $subj . ' → ' . implode(', ', array_filter($to)));
     return $ok;

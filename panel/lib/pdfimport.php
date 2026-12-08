@@ -133,8 +133,9 @@ function imp_items_final(array $items, string $num, int $net, string $rate): arr
 }
 /** Ponowny odczyt pozycji z oryginalnego PDF zaimportowanej faktury. */
 function imp_reitems(array $inv): bool {
-    if (empty($inv['orig']) || !is_file(CV_DATA . '/' . $inv['orig'])) return false;
-    $p = inv_pdf_parse((string)file_get_contents(CV_DATA . '/' . $inv['orig']));
+    $o = preg_replace('/^off:/', '', (string)($inv['orig'] ?? '')) ?? '';
+    if ($o === '' || !is_file(CV_DATA . '/' . $o)) return false;
+    $p = inv_pdf_parse((string)file_get_contents(CV_DATA . '/' . $o));
     if (empty($p['items'])) return false;
     $rate = (int)$inv['net'] ? (int)round((int)$inv['vat'] / (int)$inv['net'] * 100) : 0; $rate = in_array($rate, [23, 8, 5, 0], true) ? (string)$rate : 'np';
     $items = imp_items_final($p['items'], (string)$inv['number'], (int)$inv['net'], $rate);

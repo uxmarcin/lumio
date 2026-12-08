@@ -24,7 +24,6 @@ $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 const P = '/panel';
 
 // ---------- pierwsze uruchomienie i logowanie ----------
-seed_invites();
 // ---------- zaproszenie: link od innej osoby z dostępem, hasło ustawia zaproszony ----------
 if ($a === 'invite' && !user_id()) {
     $t = (string)($_GET['t'] ?? $_POST['t'] ?? '');
@@ -210,10 +209,10 @@ if ($post) {
             redirect(P . '?a=view&id=' . $id);
         case 'preview_mail':
             $inv = must_invoice($id);
-            $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
+            $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'overdue', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
             $to = trim((string)($_POST['to'] ?? '')) ?: (setting('mail_reply') ?: setting('imap_user'));
             [$sj, $h, $t] = invoice_mail($inv, $kind);
-            $att = in_array($kind, ['new', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
+            $att = in_array($kind, ['new', 'overdue', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
             $ok = send_mail([$to], '[Podgląd] ' . $sj, $h, $t, $att, false);
             if ($ok) log_event($id, 'preview', 'Podgląd maila („' . $sj . '”) wysłany na ' . $to);
             flash($ok ? 'Podgląd wysłany na ' . $to . '. Klient nic nie dostał.' : '!Nie udało się wysłać podglądu: ' . mail_last_error());
@@ -243,8 +242,9 @@ if ($post) {
             remind:
             $inv = must_invoice($id);
             if ($inv['status'] !== 'issued') redirect(P . '?a=view&id=' . $id);
-            $ok = send_invoice_mail($inv, 'manual');
-            if ($ok) log_event($id, 'manual', reminder_label('manual'));
+            $rk = in_array($_POST['kind'] ?? '', ['overdue', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
+            $ok = send_invoice_mail($inv, $rk);
+            if ($ok) log_event($id, 'manual', reminder_label($rk) . ($rk === 'manual' ? '' : ' (wysłane ręcznie)'));
             $sr = sms_invoice($inv, 'manual');
             flash(($ok ? '' : '!') . ($ok ? 'Przypomnienie wysłane mailem.' : 'Nie udało się wysłać maila z przypomnieniem.') . ($sr ? ' ' . $sr[1] . '.' : ''));
             redirect(P . '?a=view&id=' . $id);
@@ -479,6 +479,12 @@ if ($post) {
         case 'ksef_external':
             $inv = must_invoice($id); db()->prepare("UPDATE invoices SET ksef_state = 'external', updated = ? WHERE id = ?")->execute([now(), $id]);
             log_event($id, 'ksef', 'Oznaczona jako wysłana do KSeF z innego programu'); flash('Oznaczone: faktura jest już w KSeF.'); redirect(P . '?a=view&id=' . $id);
+        case 'orig_toggle':
+            $inv = must_invoice($id); $o = (string)($inv['orig'] ?? ''); if ($o === '') redirect(P . '?a=view&id=' . $id);
+            $new = str_starts_with($o, 'off:') ? substr($o, 4) : 'off:' . $o;
+            db()->prepare('UPDATE invoices SET orig = ?, updated = ? WHERE id = ?')->execute([$new, now(), $id]);
+            log_event($id, 'edit', str_starts_with($new, 'off:') ? 'PDF w wersji Lumio zamiast oryginału z importu' : 'Przywrócono oryginalny PDF z importu');
+            flash(str_starts_with($new, 'off:') ? 'Faktura pokazuje się teraz w wersji Lumio, z numerem konta z ustawień.' : 'Przywrócono oryginalny PDF.'); redirect(P . '?a=view&id=' . $id);
         case 'inv_reitems':
             require_once __DIR__ . '/lib/pdfimport.php'; $inv = must_invoice($id);
             flash(imp_reitems($inv) ? 'Pozycje przepisane z oryginalnego PDF.' : '!Nie udało się odczytać pozycji z PDF (albo ich suma nie zgadza się z kwotą netto).');
@@ -535,6 +541,10 @@ switch ($a) {
         require_once __DIR__ . '/lib/pdfimport.php'; $c = cost_by_id((int)($_GET['id'] ?? 0)); if (!$c) { http_response_code(404); exit; }
         $d = (string)@file_get_contents(COST_DIR . '/' . $c['path']); [$ln] = pdf_text($d); $pp = inv_pdf_parse($d); unset($pp['digits']);
         header('Content-Type: application/json; charset=utf-8'); echo json_encode(['p' => $pp, 'kind' => imp_kind($pp + ['digits' => '']), 'lines' => array_slice($ln, 0, 80)], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
+    case 'orig_file':
+        $inv = must_invoice((int)($_GET['id'] ?? 0)); $o = preg_replace('/^off:/', '', (string)($inv['orig'] ?? '')) ?? '';
+        if ($o === '' || !is_file(CV_DATA . '/' . $o)) { http_response_code(404); exit; }
+        header('Content-Type: application/pdf'); header('X-Content-Type-Options: nosniff'); header('Content-Disposition: inline'); readfile(CV_DATA . '/' . $o); exit;
     case 'import_review': require_once __DIR__ . '/lib/pdfimport.php'; view_import_review();
     case 'imp_file':
         require_once __DIR__ . '/lib/pdfimport.php'; $k = preg_replace('/[^a-f0-9]/', '', (string)($_GET['k'] ?? ''));
@@ -1172,7 +1182,7 @@ function view_invoice(array $inv): never {
             . '<label class="f">Kwota<input class="in" name="paid_amount" value="' . money((int)$inv['gross'], false) . '" inputmode="decimal"></label><button class="btn">Zapisz wpłatę</button></form></details>';
     }
     if (in_array($inv['status'], ['issued', 'paid'], true)) {
-        $kinds = ['manual' => 'Przypomnienie (jakie pójdzie dziś)', 'new' => 'Mail z fakturą', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie'];
+        $kinds = ['manual' => 'Przypomnienie (jakie pójdzie dziś)', 'new' => 'Mail z fakturą', 'overdue' => 'Termin płatności minął', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie'];
         $acts .= '<details class="more"><summary>Wyślij podgląd do mnie</summary><form class="inl" method="post" action="' . P . '?a=preview_mail">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">'
             . '<label class="f">Który mail<select class="in" name="kind">' . implode('', array_map(fn($k, $l) => '<option value="' . $k . '">' . $l . '</option>', array_keys($kinds), $kinds)) . '</select></label>'
             . '<label class="f">Na adres<input class="in" type="email" name="to" value="' . e(setting('mail_reply') ?: setting('imap_user')) . '"></label>'
@@ -1233,7 +1243,10 @@ function view_invoice(array $inv): never {
         $kbody .= '<a class="link" href="' . P . '?a=ksef_xml&id=' . $id . '" style="font-size:11px">Pobierz XML (FA3)</a>';
         $ksef = '<div class="card pad sec" id="ksef"><h2>KSeF</h2>' . $kbody . '</div>';
     }
-    if (!empty($inv['orig'])) $ksef .= '<div class="card pad sec"><h2>Oryginał PDF</h2><span class="mut" style="font-size:13px">Faktura zaimportowana z PDF. Pozycje i kwoty pochodzą z tego pliku.</span><a class="link" href="' . P . '?a=pdf&id=' . $id . '" target="_blank">Otwórz oryginał</a>' . $f('inv_reitems', 'Odczytaj pozycje z PDF jeszcze raz', 'btn ghost sm') . '</div>';
+    if (!empty($inv['orig'])) { $off = str_starts_with((string)$inv['orig'], 'off:');
+        $ksef .= '<div class="card pad sec"><h2>Oryginał PDF</h2><span class="mut" style="font-size:13px">' . ($off ? 'Klient dostaje fakturę w wersji Lumio (dane i numer konta z ustawień). Oryginał z importu jest zachowany.' : 'Klient dostaje oryginalny PDF z importu. Pozycje i kwoty pochodzą z tego pliku.') . '</span>'
+        . '<a class="link" href="' . P . '?a=orig_file&id=' . $id . '" target="_blank">Otwórz oryginał</a>' . $f('inv_reitems', 'Odczytaj pozycje z PDF jeszcze raz', 'btn ghost sm')
+        . $f('orig_toggle', $off ? 'Wróć do oryginalnego PDF' : 'Pokazuj w wersji Lumio (aktualny numer konta)', 'btn ghost sm') . '</div>'; }
     $danger = '';
     if ($inv['status'] === 'draft') $danger = $f('delete', !empty($inv['proforma']) ? 'Usuń proformę' : 'Usuń szkic', 'link', '');
     elseif (can_delete($inv)) $danger = '<details class="more" id="usun"><summary>Usuń fakturę</summary><span class="mut" style="font-size:13px;display:block;margin-bottom:10px">' . (is_last_number($inv) ? 'To ostatni numer w miesiącu, więc zniknie bez luki w numeracji, a numer wróci do użycia.' : 'To nie jest ostatni numer w miesiącu, więc w numeracji zostanie luka. Księgowa może o nią zapytać.') . ' Usunięcia nie da się cofnąć. Jeśli klient już ją dostał, lepiej wystaw korektę.</span>' . $f('delete', 'Usuń fakturę ' . $inv['number'], 'btn danger') . '</details>';
