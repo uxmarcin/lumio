@@ -178,7 +178,7 @@ function send_mail(array $to, string $subject, string $html, string $text, array
     if (!$to) { mail_last_error('Brak poprawnego adresu odbiorcy.'); return false; }
     $smtp = smtp_enabled();
     $from = $smtp ? setting('imap_user') : (setting('mail_from') ?: setting('seller_email'));
-    $reply = $smtp ? $from : (setting('mail_reply') ?: $from);
+    $reply = setting('mail_reply') ?: $from; // odpowiedzi klientów idą na skrzynkę z ustawień, nie na no-reply
     $name = setting('seller_name');
     $b1 = 'cvm' . bin2hex(random_bytes(8)); $b2 = 'cva' . bin2hex(random_bytes(8));
     $h = [];

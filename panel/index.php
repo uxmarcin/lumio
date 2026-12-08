@@ -211,7 +211,7 @@ if ($post) {
         case 'preview_mail':
             $inv = must_invoice($id);
             $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
-            $to = trim((string)($_POST['to'] ?? '')) ?: (setting('imap_user') ?: setting('mail_reply'));
+            $to = trim((string)($_POST['to'] ?? '')) ?: (setting('mail_reply') ?: setting('imap_user'));
             [$sj, $h, $t] = invoice_mail($inv, $kind);
             $att = in_array($kind, ['new', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
             $ok = send_mail([$to], '[Podgląd] ' . $sj, $h, $t, $att, false);
@@ -1090,7 +1090,7 @@ function view_form(?array $inv): never {
         . '<span class="mut" style="font-size:13px">Według harmonogramu z ustawień. Zatrzymają się same, gdy oznaczysz wpłatę.</span></section>'
         . '<section class="card pad sec"><h2>Numer</h2><span>' . ($num ? e($num) : 'Nadamy przy wystawieniu, kolejny: <b style="font-weight:500">' . e(next_number(substr($issue, 0, 7))[1]) . '</b>') . '</span></section>'
         . '</aside></div>'
-        . '<div class="bar"><span class="note">Wyślemy z ' . e(setting('mail_from')) . ', z PDF w załączniku i linkiem do faktury online.</span>'
+        . '<div class="bar"><span class="note">Wyślemy z ' . e(smtp_enabled() ? setting('imap_user') : setting('mail_from')) . ', z PDF w załączniku i linkiem do faktury online.</span>'
         . '<a class="btn ghost" href="' . ($inv ? P . '?a=view&id=' . $inv['id'] : P . '?a=list') . '">Anuluj</a>'
         . (!$num ? '<button class="btn ghost" name="act" value="proforma" formnovalidate>' . (!empty($inv['proforma']) ? 'Zapisz proformę' : 'Zapisz jako proformę') . '</button>' : '')
         . '<button class="btn ghost" name="act" value="issue">' . ($num ? 'Zapisz' : 'Wystaw i zapisz') . '</button>'
@@ -1159,7 +1159,7 @@ function view_invoice(array $inv): never {
         $kinds = ['manual' => 'Przypomnienie (jakie pójdzie dziś)', 'new' => 'Mail z fakturą', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie'];
         $acts .= '<details class="more"><summary>Wyślij podgląd do mnie</summary><form class="inl" method="post" action="' . P . '?a=preview_mail">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">'
             . '<label class="f">Który mail<select class="in" name="kind">' . implode('', array_map(fn($k, $l) => '<option value="' . $k . '">' . $l . '</option>', array_keys($kinds), $kinds)) . '</select></label>'
-            . '<label class="f">Na adres<input class="in" type="email" name="to" value="' . e(setting('imap_user') ?: setting('mail_reply')) . '"></label>'
+            . '<label class="f">Na adres<input class="in" type="email" name="to" value="' . e(setting('mail_reply') ?: setting('imap_user')) . '"></label>'
             . '<button class="btn ghost sm">Wyślij podgląd</button><span class="mut" style="font-size:13px">Klient nic nie dostanie. W temacie będzie dopisek [Podgląd].</span></form></details>';
     }
     $tools = '';
