@@ -1200,7 +1200,7 @@ function view_invoice(array $inv): never {
             if (!$noMail) { $bsv = block_svc($inv); $defFrom = !empty($inv['block_from']) ? (string)$inv['block_from'] : date('Y-m-d', strtotime('+1 day'));
                 $acts .= '<details class="more" id="wezwanie"' . ((string)$inv['due_date'] < today() ? ' open' : '') . '><summary>Wezwanie do zapłaty</summary><form class="inl" method="post" action="' . P . '?a=demand">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">'
                 . '<label class="f">Rodzaj<select class="in" name="kind" required><option value="" selected disabled>Wybierz rodzaj</option><option value="overdue">Termin płatności minął</option><option value="w1">Wezwanie do zapłaty (7 dni)</option><option value="w2">Ostateczne wezwanie (z odsetkami)</option></select></label>'
-                . '<label class="check"><input type="checkbox" name="blk" value="1" data-blk' . (!empty($inv['block_from']) || $bsv !== '' ? ' checked' : '') . '> Z blokadą usług do czasu opłacenia</label>'
+                . '<label class="check"><input type="checkbox" name="blk" value="1" data-blk> Z blokadą usług do czasu opłacenia</label>'
                 . '<div class="grid2" data-blkf><label class="f">Blokada od<input class="in" type="date" name="block_from" value="' . e($defFrom) . '"></label>'
                 . '<label class="f">Co wstrzymujemy<input class="in" name="block_what" value="' . e((string)($inv['block_what'] ?? '') ?: $bsv) . '" placeholder="np. gazetek reklamowych"></label></div>'
                 . '<span class="mut" style="font-size:13px">Klient dostanie przyciski „Opłać fakturę” i „Zapłacone”. Po dodaniu potwierdzenia przelewu usługi odblokują się same, a Ania dostanie plik.</span>'
