@@ -42,7 +42,7 @@ if ($a === 'invite' && !user_id()) {
         finish_login($uid, true);
     }
     echo head('Załóż konto') . '<body><div class="auth"><form class="box" method="post" action="' . P . '?a=invite">'
-        . '<img src="' . P . '/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start"><h1>Załóż konto</h1><p>Masz zaproszenie do panelu faktur Lumio. Ustaw hasło, a zalogujesz się adresem <b style="font-weight:600">' . e($inv['email']) . '</b>.</p>' . flash_html() . csrf_field()
+        . '<img src="' . P . '/assets/logo-black.svg" alt="lumio agency" style="height:44px;width:auto;align-self:flex-start"><h1>Załóż konto</h1><p>Masz zaproszenie do panelu faktur Lumio. Ustaw hasło, a zalogujesz się adresem <b style="font-weight:600">' . e($inv['email']) . '</b>.</p>' . flash_html() . csrf_field()
         . '<input type="hidden" name="t" value="' . e($t) . '">'
         . '<label class="f">Hasło (min. 10 znaków)<input class="in" type="password" name="pass" minlength="10" autocomplete="new-password" required></label>'
         . '<label class="f">Powtórz hasło<input class="in" type="password" name="pass2" minlength="10" autocomplete="new-password" required></label>'
@@ -128,7 +128,7 @@ if (!user_id()) {
             finish_login($uid, true);
         }
         echo head('Nowe hasło') . '<body><div class="auth"><form class="box" method="post" action="' . P . '?a=reset">'
-            . '<img src="' . P . '/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start"><h1>Nowe hasło</h1><p>Ustaw nowe hasło do panelu faktur.</p>' . flash_html() . csrf_field()
+            . '<img src="' . P . '/assets/logo-black.svg" alt="lumio agency" style="height:44px;width:auto;align-self:flex-start"><h1>Nowe hasło</h1><p>Ustaw nowe hasło do panelu faktur.</p>' . flash_html() . csrf_field()
             . '<input type="hidden" name="u" value="' . $uid . '"><input type="hidden" name="t" value="' . e($t) . '">'
             . '<label class="f">Nowe hasło (min. 10 znaków)<input class="in" type="password" name="pass" minlength="10" autocomplete="new-password" required></label>'
             . '<label class="f">Powtórz hasło<input class="in" type="password" name="pass2" minlength="10" autocomplete="new-password" required></label>'
@@ -145,7 +145,7 @@ if (!user_id()) {
             note_attempt(); flash('Kod się nie zgadza. Sprawdź aplikację i spróbuj jeszcze raz.'); redirect(P . '?a=tfa');
         }
         echo head('Kod logowania') . '<body><div class="auth"><form class="box" method="post" action="' . P . '?a=tfa">'
-            . '<img src="' . P . '/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start"><h1>Kod logowania</h1><p>Wpisz 6 cyfr z aplikacji do kodów (np. Google Authenticator, 1Password, Hasła na iPhonie). Możesz też użyć kodu zapasowego.</p>' . flash_html() . csrf_field()
+            . '<img src="' . P . '/assets/logo-black.svg" alt="lumio agency" style="height:44px;width:auto;align-self:flex-start"><h1>Kod logowania</h1><p>Wpisz 6 cyfr z aplikacji do kodów (np. Google Authenticator, 1Password, Hasła na iPhonie). Możesz też użyć kodu zapasowego.</p>' . flash_html() . csrf_field()
             . '<label class="f">Kod<input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="11" autofocus required style="font-size:22px;letter-spacing:.2em"></label>'
             . '<button class="btn">Zaloguj się ' . icon('arrow') . '</button><a class="link forgot" href="' . P . '">Wróć do logowania</a></form></div></body></html>';
         exit;
@@ -836,7 +836,7 @@ function page(string $title, string $active, string $body, string $kicker = '', 
         . '<a class="btn" href="' . P . '?a=new">' . icon('list') . ' Nowa faktura</a><a class="btn ghost" href="' . P . '?a=books">' . icon('books') . ' Dodaj koszt</a></div></dialog>';
     $v = substr((string)@md5_file(__DIR__ . '/assets/panel.js'), 0, 10);
     echo head($title) . '<body data-ver="' . app_ver() . '" data-csrf="' . e(csrf_token()) . '" class="pg-' . e($active) . (!empty($GLOBALS['pgcls']) ? ' ' . $GLOBALS['pgcls'] : '') . '"><div id="boot" aria-hidden="true"><i></i></div><div class="app"><nav class="nav" aria-label="Menu panelu">'
-        . '<a class="brand" href="' . P . '"><img class="logo" src="' . P . '/assets/logo-white.svg" alt="lumio"><img class="sig" src="' . P . '/assets/sygnet-white.svg" alt="Lumio"></a>'
+        . '<a class="brand" href="' . P . '"><img class="logo" src="' . P . '/assets/logo-white.svg" alt="lumio agency"><img class="sig" src="' . P . '/assets/sygnet-white.svg" alt="Lumio"></a>'
         . '<div class="grp"><p class="lbl">Finanse</p>' . $links . '</div>'
         . '<div class="bot"><span>Przypomnienia wysyłamy sami, w dni robocze rano.</span><a class="set mob' . ($active === 'inbox' ? ' on' : '') . '" href="' . P . '?a=inbox" aria-label="Poczta">' . icon('mail') . ($un > 0 ? '<b class="dot">' . min(99, $un) . '</b>' : '') . '</a><a class="set' . ($active === 'notif' ? ' on' : '') . '" href="' . P . '?a=notif" aria-label="Powiadomienia">' . icon('bell') . (($nn = notif_unseen()) > 0 ? '<b class="dot">' . min(99, $nn) . '</b>' : '') . '</a><a class="set' . ($active === 'clients' ? ' on' : '') . '" href="' . P . '?a=clients" aria-label="Klienci">' . icon('users') . '</a><a class="set' . ($active === 'settings' ? ' on' : '') . '" href="' . P . '?a=settings" aria-label="Ustawienia">' . icon('cog') . '</a>'
         . '<form method="post" action="' . P . '?a=logout">' . csrf_field() . '<button class="link out" style="color:#C9C9C9" aria-label="Wyloguj" title="Wyloguj">' . icon('out') . '<span>Wyloguj</span></button></form></div></nav>'
@@ -848,7 +848,7 @@ function page(string $title, string $active, string $body, string $kicker = '', 
 
 function auth_page(string $title, string $lead, string $action, bool $setup): never {
     echo head($title) . '<body><div class="auth"><form class="box" method="post" action="' . P . '?a=' . $action . '">'
-        . '<img src="' . P . '/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start">'
+        . '<img src="' . P . '/assets/logo-black.svg" alt="lumio agency" style="height:44px;width:auto;align-self:flex-start">'
         . '<h1>' . e($title) . '</h1><p>' . e($lead) . '</p>' . flash_html() . csrf_field()
         . '<label class="f">E-mail<input class="in" type="email" name="email" autocomplete="username" required></label>'
         . '<label class="f">Hasło' . ($setup ? ' (min. 10 znaków)' : '') . '<input class="in" type="password" name="pass" autocomplete="' . ($setup ? 'new-password' : 'current-password') . '" minlength="' . ($setup ? 10 : 1) . '" required></label>'

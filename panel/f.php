@@ -14,7 +14,7 @@ $inv = invoice_by_token($t);
 if (!$inv || $inv['status'] === 'cancelled') {
     http_response_code(404);
     echo '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Nie znaleziono faktury</title><link rel="stylesheet" href="/panel/assets/panel.css"></head>'
-        . '<body><div class="auth"><div class="box"><img src="/panel/assets/logo-black.svg" alt="lumio" style="height:26px;width:auto;align-self:flex-start"><h1>Nie znaleźliśmy tej faktury</h1><p>Link mógł wygasnąć albo faktura została anulowana. Napisz do nas: <a href="mailto:kontakt@lumioagency.pl">kontakt@lumioagency.pl</a>.</p></div></div></body></html>';
+        . '<body><div class="auth"><div class="box"><img src="/panel/assets/logo-black.svg" alt="lumio agency" style="height:44px;width:auto;align-self:flex-start"><h1>Nie znaleźliśmy tej faktury</h1><p>Link mógł wygasnąć albo faktura została anulowana. Napisz do nas: <a href="mailto:kontakt@lumioagency.pl">kontakt@lumioagency.pl</a>.</p></div></div></body></html>';
     exit;
 }
 $id = (int)$inv['id'];
@@ -74,7 +74,7 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
 <style>
 .pg{max-width:1080px;margin:0 auto;padding:28px 24px 64px;display:flex;flex-direction:column;gap:24px}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.ph img{height:26px;width:auto;display:block}
+.ph img{height:40px;width:auto;display:block}
 .ph a{font-size:14px;color:var(--mut);text-decoration:none}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--ink);color:#fff;position:relative}
 .hero::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--grad)}

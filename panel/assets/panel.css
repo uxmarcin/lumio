@@ -980,7 +980,7 @@ h1,h2,.hk-v,.kpi .v{letter-spacing:-.02em}
 .top h1{font-weight:700}
 .top .k,.nav .lbl{color:#1FA868;letter-spacing:.14em;font-weight:600}
 .nav .lbl{color:var(--lg)}
-.nav .brand img{height:30px}
+.nav .brand img{height:44px}
 .nav .grp a{border-radius:12px;border-left:0}
 .nav .grp a.on{background:#151515;color:#fff;box-shadow:inset 3px 0 0 var(--lg)}
 .nav .grp a.on svg{color:var(--lg)}

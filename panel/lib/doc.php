@@ -91,7 +91,7 @@ function invoice_css(string $asset): string {
         . '.fv .r{text-align:right}.fv .nw{white-space:nowrap}.fv .g{color:#6B6B6B}.fv .sm{font-size:10pt}.fv .xs{font-size:8.5pt}'
         . '.fv .grad{height:3px;background:url("' . $asset . 'gradient.png") 0 0/100% 100% no-repeat}'
         . '.fv .grad.top{position:absolute;left:0;right:0;top:0;height:4px}'
-        . '.fv .hd td{vertical-align:bottom;padding-bottom:16px;border-bottom:1px solid #0B0B0B}.fv .logo{height:30px;width:auto}.fv .no{font-size:24pt;font-weight:500;line-height:1.1}'
+        . '.fv .hd td{vertical-align:bottom;padding-bottom:16px;border-bottom:1px solid #0B0B0B}.fv .logo{height:44px;width:auto}.fv .no{font-size:24pt;font-weight:500;line-height:1.1}'
         . '.fv .meta td{width:25%;padding:14px 10px 14px 0;border-bottom:1px solid #E6E4DF}.fv .meta .g{font-size:9pt;margin-bottom:3px}'
         . '.fv .par td{width:50%;padding:16px 16px 16px 0}.fv .par .g{font-size:9pt;margin-bottom:6px}.fv .gap{display:block;height:8px}.fv .pn{font-size:12pt;font-weight:500;margin-bottom:2px}'
         . '.fv .its{margin-top:6px}.fv .its th{white-space:nowrap;font-weight:400;color:#6B6B6B;font-size:9pt;padding:0 0 8px 22px;text-align:left;border-bottom:1px solid #0B0B0B}.fv .its th.r{text-align:right}.fv .its th.lp{padding-left:0;width:22px}.fv .its td.nm{padding-left:12px}.fv .its th.lp+th{padding-left:12px}'
