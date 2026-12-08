@@ -418,6 +418,11 @@ if ($post) {
             set_setting('imap_sent', ''); set_setting('imap_trash', '');
             flash('Ustawienia poczty ' . setting('imap_user') . ' zapisane.');
             redirect(P . '?a=settings#' . ($isK ? 'kontakt' : 'poczta'));
+        case 'mail_swap': // zamiana skrzynki głównej (wysyłkowej) z drugą, razem z zapisanym hasłem
+            $pdo = db(); $get = $pdo->prepare('SELECT v FROM settings WHERE k = ?'); $put = $pdo->prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v');
+            foreach (ACC_KEYS as $k) { $get->execute([$k]); $a1 = $get->fetchColumn(); $get->execute(['k_' . $k]); $a2 = $get->fetchColumn(); $put->execute([$k, $a2 === false ? '' : (string)$a2]); $put->execute(['k_' . $k, $a1 === false ? '' : (string)$a1]); }
+            mail_acc('f'); flash('Zamienione. Teraz faktury i przypomnienia wychodzą z ' . (string)($pdo->query("SELECT v FROM settings WHERE k = 'imap_user'")->fetchColumn() ?: '?') . '.');
+            redirect(P . '?a=settings#poczta');
         case 'mail_check':
             try {
                 $im = imap_open_box(); $n = $im->select('INBOX'); sent_box($im); unset($im);
@@ -1341,7 +1346,8 @@ function view_settings(): never {
             . '<div class="grid2"><label class="f">Adres skrzynki<input class="in" type="email" name="imap_user" value="' . e(setting('imap_user')) . '"></label>'
             . '<label class="f">Hasło' . ($has ? ' (zapisane, wpisz nowe, aby zmienić)' : '') . '<input class="in" type="password" name="imap_pass" autocomplete="new-password" placeholder="' . ($has ? '••••••••••••' : 'hasło do skrzynki') . '"></label></div>'
             . '<div class="hrow" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn ghost">Zapisz drugą skrzynkę</button>' . ($has ? '<label class="check" style="font-size:13px"><input type="checkbox" name="imap_pass_clear" value="1"> Usuń zapisane hasło</label>' : '') . '</div></form>'
-            . ($has ? '<form method="post" action="' . P . '?a=mail_check">' . csrf_field() . '<input type="hidden" name="acc" value="k"><button class="link">Sprawdź połączenie ze skrzynką</button></form>' : '') . '</section>';
+            . ($has ? '<form method="post" action="' . P . '?a=mail_check">' . csrf_field() . '<input type="hidden" name="acc" value="k"><button class="link">Sprawdź połączenie ze skrzynką</button></form>' : '')
+            . ($has ? '<form method="post" action="' . P . '?a=mail_swap">' . csrf_field() . '<button class="btn ghost sm">Wysyłaj faktury i przypomnienia z tej skrzynki</button></form>' : '') . '</section>';
             mail_acc('f'); return $h; })()
         . (function () { push_migrate(); $n = (int)db()->query('SELECT COUNT(*) FROM push_subs')->fetchColumn();
             return '<section class="card pad sec" id="push"><h2>Powiadomienia</h2><span class="mut" style="font-size:14px">Powiadomienia o nowych mailach oraz o tym, że klient otworzył fakturę. Na iPhonie działają w aplikacji dodanej do ekranu początkowego (Udostępnij, Do ekranu początkowego), na Macu w Safari, Chrome albo w aplikacji z Docka. Włącz je osobno na każdym urządzeniu.</span>'
