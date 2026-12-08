@@ -223,7 +223,7 @@ function send_mail(array $to, string $subject, string $html, string $text, array
     $b1 = 'cvm' . bin2hex(random_bytes(8)); $b2 = 'cva' . bin2hex(random_bytes(8));
     $h = [];
     $h[] = 'From: ' . mime_h($name) . ' <' . $from . '>';
-    $h[] = 'Reply-To: ' . $reply;
+    $h[] = 'Reply-To: ' . preg_replace('/[\r\n]+/', ' ', (string)($extra['Reply-To'] ?? $reply)); unset($extra['Reply-To']);
     $bcc = (!$smtp && $copy && setting('mail_copy') === '1' && !in_array($reply, $to, true)) ? [$reply] : [];
     if ($bcc) $h[] = 'Bcc: ' . implode(', ', $bcc);
     $h[] = 'MIME-Version: 1.0';
@@ -310,6 +310,49 @@ function run_block_notices(bool $force = false): int {
     }
     return $n;
 }
+
+/** Odpowiedź automatyczna ze skrzynki wysyłkowej (no-reply) i przekazanie wiadomości klienta do Ani. Raz na dobę na nadawcę, bez pętli z innymi autoresponderami. */
+function run_autoreply(): int {
+    require_once __DIR__ . '/imap.php';
+    $cur = mail_acc(); mail_acc('f');
+    try {
+        if (setting('autoreply') === '0' || !inbox_enabled() || time() - (int)setting('ar_at') < 50) return 0;
+        set_setting('ar_at', (string)time());
+        $me = strtolower(setting('imap_user')); $anna = setting('mail_reply') ?: setting('seller_email');
+        $im = imap_open_box(); $im->select('INBOX');
+        $last = (int)setting('ar_uid');
+        if ($last === 0) { set_setting('ar_uid', (string)max(array_merge([0], $im->uids('ALL')))); return 0; } // stare wiadomości pomijamy
+        $new = array_values(array_filter($im->uids('ALL'), fn($u) => $u > $last)); sort($new); if (!$new) return 0;
+        set_setting('ar_uid', (string)max($new));
+        $n = 0;
+        foreach (array_slice($new, 0, 10) as $uid) {
+            $m = mime_parse($im->raw($uid)); $h = $m['h'];
+            [$fn, $fa] = mail_addr((string)($h['from'] ?? '')); $fa = strtolower($fa);
+            $subj = mime_hdr_decode((string)($h['subject'] ?? '(bez tematu)'));
+            $auto = preg_match('/auto-(replied|generated)/i', (string)($h['auto-submitted'] ?? '')) || preg_match('/bulk|junk|list|auto_reply/i', (string)($h['precedence'] ?? '')) || !empty($h['list-id']) || !empty($h['x-autoreply']) || !empty($h['x-autorespond'])
+                || preg_match('/^(no-?reply|mailer-daemon|postmaster|bounce)/i', $fa) || $fa === $me || $fa === strtolower($anna) || !filter_var($fa, FILTER_VALIDATE_EMAIL);
+            // 1) przekazanie do Ani (zawsze, poza pocztą automatyczną)
+            if (!$auto && $anna !== '') {
+                $att = []; foreach ($m['att'] as $a) if (strlen((string)$a[2]) < 10485760) $att[safe_att_name((string)$a[0])] = (string)$a[2];
+                $rows = m_kicker('Odpowiedź klienta na ' . $me) . m_h1($fn ?: $fa, 'odpisał(a)')
+                    . m_text('<b style="font-weight:600">Od:</b> ' . e($fn ? $fn . ' <' . $fa . '>' : $fa) . '<br><b style="font-weight:600">Temat:</b> ' . e($subj) . '<br><br>' . nl2br(e(mb_substr(trim((string)$m['text']), 0, 8000))))
+                    . m_text('Odpowiedz bezpośrednio na adres ' . e($fa) . '. Klient dostał automatyczną informację, że ta skrzynka nie jest odczytywana i że sprawę przekazaliśmy.', 24);
+                send_mail([$anna], '[Odpowiedź klienta] ' . $subj, mail_layout($subj, 'Klient odpisał na no-reply', $rows, true), 'Od: ' . $fa . "\nTemat: " . $subj . "\n\n" . (string)$m['text'], $att, false, ['Reply-To' => $fa]);
+            }
+            // 2) autoodpowiedź do nadawcy, najwyżej raz na dobę
+            $key = 'ar_' . substr(hash('sha256', $fa), 0, 20);
+            if ($auto || time() - (int)setting($key) < 86400) continue;
+            set_setting($key, (string)time());
+            $rows = m_kicker('Wiadomość automatyczna') . m_h1('Dziękujemy', 'za wiadomość')
+                . m_text('Szanowni Państwo,<br><br>ten adres służy wyłącznie do wysyłki faktur i powiadomień i nie jest odczytywany. Państwa wiadomość przekazaliśmy do ' . e($anna) . '.<br><br>W sprawach dotyczących faktur prosimy pisać bezpośrednio na adres <a href="mailto:' . e($anna) . '" style="color:#0B0B0B">' . e($anna) . '</a>.');
+            $ok = send_mail([$fa], 'Re: ' . $subj, mail_layout('Wiadomość automatyczna', 'Ten adres nie jest odczytywany. Prosimy pisać na ' . $anna . '.', $rows, true), 'Ten adres służy wyłącznie do wysyłki faktur i powiadomień i nie jest odczytywany. Wiadomość przekazaliśmy do ' . $anna . '. Prosimy pisać na ' . $anna . '.', [], false, ['Auto-Submitted' => 'auto-replied', 'X-Autoreply' => 'yes', 'In-Reply-To' => (string)($h['message-id'] ?? ''), 'References' => (string)($h['message-id'] ?? '')]);
+            if ($ok) $n++;
+        }
+        return $n;
+    } catch (Throwable $e) { return 0; }
+    finally { mail_acc($cur); }
+}
+function safe_att_name(string $n): string { return trim(preg_replace('/[^\pL\pN._\- ]+/u', '_', $n) ?? 'plik', ' ._') ?: 'plik'; }
 
 /** W dni robocze o 9:00: powiadomienie push (iPhone, Mac) o fakturach po terminie i z terminem dziś, żeby nie zapomnieć o przypomnieniach. */
 function run_push_digest(): int {

@@ -12,8 +12,9 @@ header('Content-Type: application/json; charset=utf-8');
 if (isset($_GET['mail'])) {
     require_once __DIR__ . '/lib/imap.php'; require_once __DIR__ . '/lib/mail.php';
     $n = 0; try { $n = push_mail_check(); } catch (Throwable $e) {}
-    try { run_block_notices(); } catch (Throwable $e) {}
-    try { run_push_digest(); } catch (Throwable $e) {} // dni robocze 9:00: push o fakturach do przypomnienia // co minutę sprawdza, czy jest środa po 10:00; wysyła raz w tygodniu
+    try { run_block_notices(); } catch (Throwable $e) {} // środy od 10:00, raz w tygodniu (gdy włączone)
+    try { run_push_digest(); } catch (Throwable $e) {}   // dni robocze 9:00: push o fakturach do przypomnienia
+    try { run_autoreply(); } catch (Throwable $e) {}     // odpowiedź automatyczna z no-reply i przekazanie do Ani
     echo '{"ok":true}'; exit;
 }
 header('X-Robots-Tag: noindex');
