@@ -209,7 +209,7 @@ if ($post) {
             redirect(P . '?a=view&id=' . $id);
         case 'preview_mail':
             $inv = must_invoice($id);
-            $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'overdue', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
+            $kind = in_array($_POST['kind'] ?? '', ['new', 'manual', 'overdue', 'block', 'w1', 'w2'], true) ? (string)$_POST['kind'] : 'manual';
             $to = trim((string)($_POST['to'] ?? '')) ?: (setting('mail_reply') ?: setting('imap_user'));
             [$sj, $h, $t] = invoice_mail($inv, $kind);
             $att = in_array($kind, ['new', 'overdue', 'w1', 'w2'], true) ? [invoice_pdf_name($inv) => invoice_pdf($inv)] : [];
@@ -334,6 +334,7 @@ if ($post) {
             db()->prepare('UPDATE clients SET no_remind = ?, auto_paid = ?, no_mail = ?, no_ksef = ? WHERE id = ?')->execute([!empty($_POST['no_remind']) ? 1 : 0, !empty($_POST['auto_paid']) ? 1 : 0, !empty($_POST['no_mail']) ? 1 : 0, !empty($_POST['no_ksef']) ? 1 : 0, $cid]);
             if (!empty($_POST['no_ksef'])) db()->prepare("UPDATE invoices SET ksef_state = 'skip' WHERE client_id = ? AND (ksef IS NULL OR ksef = '')")->execute([$cid]);
             if (!empty($_POST['no_remind'])) db()->prepare("UPDATE invoices SET reminders = 0 WHERE client_id = ? AND status = 'issued'")->execute([$cid]);
+            if (isset($_POST['block_svc'])) db()->prepare('UPDATE clients SET block_svc = ? WHERE id = ?')->execute([trim(mb_substr((string)$_POST['block_svc'], 0, 80)), $cid]);
             flash('Klient zapisany.');
             redirect(P . '?a=clients');
         case 'client_delete':
@@ -345,7 +346,7 @@ if ($post) {
         case 'settings_save':
             $keys = ['owner_name', 'owner_first', 'seller_name', 'seller_addr1', 'seller_addr2', 'seller_nip', 'seller_email', 'seller_phone', 'bank_name', 'bank_account', 'bank_swift', 'place', 'term_days', 'mail_from', 'mail_reply', 'r_before_days', 'r_w1_days', 'r_w2_days', 'interest_rate', 'footer_note'];
             foreach ($keys as $k) if (isset($_POST[$k])) set_setting($k, trim(mb_substr((string)$_POST[$k], 0, 300)));
-            if (!empty($_POST['_main'])) foreach (['mail_copy', 'r_before_on', 'r_due_on', 'r_w1_on', 'r_w2_on', 'notify_open'] as $k) set_setting($k, !empty($_POST[$k]) ? '1' : '0');
+            if (!empty($_POST['_main'])) foreach (['mail_copy', 'r_before_on', 'r_due_on', 'r_w1_on', 'r_w2_on', 'notify_open', 'block_on'] as $k) set_setting($k, !empty($_POST[$k]) ? '1' : '0');
             if (!empty($_POST['_ksef'])) set_setting('ksef_auto', !empty($_POST['ksef_auto']) ? '1' : '0');
             if (isset(KSEF_ENV[(string)($_POST['ksef_env'] ?? '')]) && $_POST['ksef_env'] !== setting('ksef_env')) { set_setting('ksef_env', (string)$_POST['ksef_env']); set_setting('ksef_session', ''); }
             if (isset($_POST['zw_basis'])) set_setting('zw_basis', trim(mb_substr((string)$_POST['zw_basis'], 0, 200)));
@@ -548,6 +549,11 @@ switch ($a) {
         require_once __DIR__ . '/lib/pdfimport.php'; $c = cost_by_id((int)($_GET['id'] ?? 0)); if (!$c) { http_response_code(404); exit; }
         $d = (string)@file_get_contents(COST_DIR . '/' . $c['path']); [$ln] = pdf_text($d); $pp = inv_pdf_parse($d); unset($pp['digits']);
         header('Content-Type: application/json; charset=utf-8'); echo json_encode(['p' => $pp, 'kind' => imp_kind($pp + ['digits' => '']), 'lines' => array_slice($ln, 0, 80)], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
+    case 'confirm_file':
+        $inv = must_invoice((int)($_GET['id'] ?? 0)); $cf = (string)($inv['confirm_file'] ?? '');
+        if ($cf === '' || !is_file(CV_DATA . '/' . $cf)) { http_response_code(404); exit; }
+        $mt = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'heic' => 'image/heic', 'webp' => 'image/webp'][strtolower(pathinfo($cf, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
+        header('Content-Type: ' . $mt); header('X-Content-Type-Options: nosniff'); header('Content-Disposition: inline'); readfile(CV_DATA . '/' . $cf); exit;
     case 'orig_file':
         $inv = must_invoice((int)($_GET['id'] ?? 0)); $o = preg_replace('/^off:/', '', (string)($inv['orig'] ?? '')) ?? '';
         if ($o === '' || !is_file(CV_DATA . '/' . $o)) { http_response_code(404); exit; }
@@ -1189,7 +1195,7 @@ function view_invoice(array $inv): never {
             . '<label class="f">Kwota<input class="in" name="paid_amount" value="' . money((int)$inv['gross'], false) . '" inputmode="decimal"></label><button class="btn">Zapisz wpłatę</button></form></details>';
     }
     if (in_array($inv['status'], ['issued', 'paid'], true)) {
-        $kinds = ['manual' => 'Przypomnienie (jakie pójdzie dziś)', 'new' => 'Mail z fakturą', 'overdue' => 'Termin płatności minął', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie'];
+        $kinds = ['manual' => 'Przypomnienie (jakie pójdzie dziś)', 'new' => 'Mail z fakturą', 'overdue' => 'Termin płatności minął', 'block' => 'Wstrzymanie usługi (np. gazetek)', 'w1' => 'Wezwanie do zapłaty', 'w2' => 'Ostateczne wezwanie'];
         $acts .= '<details class="more"><summary>Wyślij podgląd do mnie</summary><form class="inl" method="post" action="' . P . '?a=preview_mail">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">'
             . '<label class="f">Który mail<select class="in" name="kind">' . implode('', array_map(fn($k, $l) => '<option value="' . $k . '">' . $l . '</option>', array_keys($kinds), $kinds)) . '</select></label>'
             . '<label class="f">Na adres<input class="in" type="email" name="to" value="' . e(setting('mail_reply') ?: setting('imap_user')) . '"></label>'
@@ -1250,6 +1256,7 @@ function view_invoice(array $inv): never {
         $kbody .= '<a class="link" href="' . P . '?a=ksef_xml&id=' . $id . '" style="font-size:11px">Pobierz XML (FA3)</a>';
         $ksef = '<div class="card pad sec" id="ksef"><h2>KSeF</h2>' . $kbody . '</div>';
     }
+    if (!empty($inv['confirm_file'])) $ksef .= '<div class="card pad sec"><h2>Potwierdzenie przelewu</h2><span class="mut" style="font-size:13px">Klient przesłał ' . e(pl_date(substr((string)$inv['unblocked_at'], 0, 10))) . '.' . (($bs = block_svc($inv)) !== '' ? ' Publikacja ' . e($bs) . ' wznowiona automatycznie.' : '') . '</span><a class="link" href="' . P . '?a=confirm_file&id=' . $id . '" target="_blank">Otwórz potwierdzenie</a></div>';
     if (!empty($inv['orig'])) { $off = str_starts_with((string)$inv['orig'], 'off:');
         $ksef .= '<div class="card pad sec"><h2>Oryginał PDF</h2><span class="mut" style="font-size:13px">' . ($off ? 'Klient dostaje fakturę w wersji Lumio (dane i numer konta z ustawień). Oryginał z importu jest zachowany.' : 'Klient dostaje oryginalny PDF z importu. Pozycje i kwoty pochodzą z tego pliku.') . '</span>'
         . '<a class="link" href="' . P . '?a=orig_file&id=' . $id . '" target="_blank">Otwórz oryginał</a>' . $f('inv_reitems', 'Odczytaj pozycje z PDF jeszcze raz', 'btn ghost sm')
@@ -1299,6 +1306,7 @@ function view_clients(): never {
         . '<label class="check"><input type="checkbox" name="no_mail" value="1"' . (!empty($ec['no_mail']) ? ' checked' : '') . '> Nie wysyłaj temu klientowi faktur mailem</label>'
         . '<label class="check"><input type="checkbox" name="no_ksef" value="1"' . (!empty($ec['no_ksef']) ? ' checked' : '') . '> Nie wysyłaj faktur tego klienta do KSeF</label>'
         . '<label class="check"><input type="checkbox" name="no_remind" value="1"' . (!empty($ec['no_remind']) ? ' checked' : '') . '> Nie wysyłaj temu klientowi przypomnień ani wezwań</label>'
+        . '<label class="f">Wstrzymanie usługi przy zaległej fakturze (w środy o 10:00), np. „gazetek reklamowych”<input class="in" name="block_svc" value="' . e((string)($ec['block_svc'] ?? '')) . '" placeholder="puste = wyłączone"></label>'
         . '<label class="check"><input type="checkbox" name="auto_paid" value="1"' . (!empty($ec['auto_paid']) ? ' checked' : '') . '> Płaci sam ostatniego dnia miesiąca: oznaczaj faktury jako opłacone automatycznie</label>'
         . '<button class="btn">Zapisz klienta</button></form>'
         . ($ec['id'] ? '<form method="post" action="' . P . '?a=client_delete">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$ec['id'] . '"><button class="link" style="color:var(--red)">Usuń klienta</button></form><a class="link" href="' . P . '?a=clients">Anuluj</a>' : '') . '</section>';
@@ -1363,6 +1371,7 @@ function view_settings(): never {
         . '<span class="mut" style="font-size:14px">Skrzynka, z której wychodzą faktury, przypomnienia i wezwania. Odpowiedzi klientów zobaczysz w zakładce Poczta. Hasło zapisujemy tylko w bazie panelu na serwerze.</span>'
         . '<form class="sec" method="post" action="' . P . '?a=mail_settings">' . csrf_field()
         . '<div class="grid2"><label class="f">Adres skrzynki<input class="in" type="email" name="imap_user" value="' . e(setting('imap_user')) . '"></label>'
+        . '<label class="check"><input type="checkbox" name="block_on" value="1"' . (setting('block_on') === '1' ? ' checked' : '') . '> W środy o 10:00 wysyłaj zawiadomienia o wstrzymaniu usługi (klienci z ustawioną usługą, faktury po terminie)</label>'
         . '<label class="f">Hasło' . (setting('imap_pass') !== '' ? ' (zapisane, wpisz nowe, aby zmienić)' : '') . '<input class="in" type="password" name="imap_pass" autocomplete="new-password" placeholder="' . (setting('imap_pass') !== '' ? '••••••••••••' : 'hasło do skrzynki') . '"></label></div>'
         . '<details class="more"><summary>Serwer poczty</summary><div class="grid2"><label class="f">IMAP (odbieranie)<input class="in" name="imap_host" value="' . e(setting('imap_host')) . '"></label><label class="f">Port IMAP (SSL)<input class="in" name="imap_port" value="' . e(setting('imap_port')) . '"></label>'
         . '<label class="f">SMTP (wysyłka)<input class="in" name="smtp_host" value="' . e(setting('smtp_host')) . '"></label><label class="f">Port SMTP (SSL)<input class="in" name="smtp_port" value="' . e(setting('smtp_port')) . '"></label></div></details>'

@@ -12,6 +12,7 @@ header('Content-Type: application/json; charset=utf-8');
 if (isset($_GET['mail'])) {
     require_once __DIR__ . '/lib/imap.php'; require_once __DIR__ . '/lib/mail.php';
     $n = 0; try { $n = push_mail_check(); } catch (Throwable $e) {}
+    try { run_block_notices(); } catch (Throwable $e) {} // co minutę sprawdza, czy jest środa po 10:00; wysyła raz w tygodniu
     echo '{"ok":true}'; exit;
 }
 header('X-Robots-Tag: noindex');

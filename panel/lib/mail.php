@@ -28,7 +28,7 @@ function mail_layout(string $title, string $pre, string $rows, bool $system = fa
         . $rows
         . '<tr><td class="p" style="padding:0 48px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #E6E4DF;font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>'
         . '<tr><td class="p" style="padding:24px 48px 40px 48px;' . MF . 'font-size:14px;line-height:24px;color:#6B6B6B">'
-        . '<a href="tel:+48' . e(preg_replace('/\D/', '', $phone)) . '" style="color:#0B0B0B;text-decoration:none">' . e($phone) . '</a> &nbsp;·&nbsp; '
+        . ($phone !== '' ? '<a href="tel:+48' . e(preg_replace('/\D/', '', $phone)) . '" style="color:#0B0B0B;text-decoration:none">' . e($phone) . '</a> &nbsp;·&nbsp; ' : '')
         . '<a href="mailto:' . e($mail) . '" style="color:#0B0B0B;text-decoration:none">' . e($mail) . '</a> &nbsp;·&nbsp; '
         . '<a href="' . CV_SITE . '" style="color:#0B0B0B;text-decoration:none">lumioagency.pl</a><br>'
         . ($system ? 'Wiadomość systemowa Lumio. Nie odpowiadaj na nią.' : 'Masz pytanie do faktury? Odpisz na tę wiadomość.') . '</td></tr>'
@@ -112,6 +112,18 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
             $rows = m_kicker('Termin mija dziś · ' . $num) . m_h1('Termin płatności mija', 'dzisiaj')
                 . m_text($hello . 'dziś mija termin płatności za fakturę ' . e($num) . '. Jeśli przelew już wyszedł, zignoruj tę wiadomość. Dziękujemy.')
                 . m_box($box) . m_button($url, 'Zobacz fakturę');
+            break;
+        case 'block': // wstrzymanie usługi do czasu opłacenia (np. gazetek), z przesłaniem potwierdzenia przelewu
+            $svc = block_svc($inv) ?: 'usług';
+            $thu = pl_date(date('Y-m-d', strtotime(date('N') == 4 ? 'today' : 'next thursday')));
+            $subj = 'Wstrzymanie publikacji ' . $svc . ': nieopłacona faktura ' . $num;
+            $pre = 'Do czasu opłacenia faktury ' . $num . ' wstrzymujemy publikację ' . $svc . '.';
+            $rows = m_kicker('Wstrzymanie usługi · ' . $num) . m_h1('Publikacja wstrzymana', 'do czasu opłacenia')
+                . m_text('Szanowni Państwo,<br><br>faktura nr ' . e($num) . ' na kwotę ' . e($gross) . ' z terminem płatności ' . e($due) . ' nie została opłacona. Do czasu jej opłacenia wstrzymujemy publikację ' . e($svc) . ', w tym wydania z czwartku ' . e($thu) . '.<br><br>'
+                    . 'Publikacja zostanie wznowiona automatycznie po przesłaniu potwierdzenia przelewu. Wystarczy kliknąć przycisk poniżej i dodać plik (PDF lub zdjęcie).')
+                . m_box([['Faktura', $num], ['Termin płatności', $due], ['Do zapłaty', $gross, true]])
+                . m_button($url . '#potwierdzenie', 'Prześlij potwierdzenie przelewu')
+                . m_text('<a href="' . e($url) . '" style="color:#0B0B0B">Zobacz fakturę online</a>', 18);
             break;
         case 'overdue': // formalne zawiadomienie o upływie terminu płatności
             $iss = pl_date((string)($inv['issue_date'] ?: today()));
@@ -247,6 +259,25 @@ function send_invoice_mail(array $inv, string $kind): bool {
     $ok = send_mail($to, $subj, $html, $text, $att);
     log_event((int)$inv['id'], $ok ? 'mail' : 'error', ($ok ? '' : 'Nie udało się wysłać: ') . $subj . ' → ' . implode(', ', array_filter($to)));
     return $ok;
+}
+
+/** Co wstrzymujemy temu klientowi przy zaległości (np. „gazetek reklamowych”); puste = nic. */
+function block_svc(array $inv): string {
+    if (empty($inv['client_id'])) return '';
+    $s = db()->prepare('SELECT block_svc FROM clients WHERE id = ?'); $s->execute([(int)$inv['client_id']]);
+    return trim((string)$s->fetchColumn());
+}
+/** W środy od 10:00, raz w tygodniu: zawiadomienia o wstrzymaniu usługi dla nieopłaconych faktur po terminie. */
+function run_block_notices(bool $force = false): int {
+    if (!$force && (setting('block_on') !== '1' || date('N') != 3 || (int)date('G') < 10 || setting('block_week') === date('o-W'))) return 0;
+    set_setting('block_week', date('o-W'));
+    $n = 0;
+    $q = db()->query("SELECT i.* FROM invoices i JOIN clients c ON c.id = i.client_id WHERE COALESCE(c.block_svc, '') != '' AND i.status = 'issued' AND i.due_date < date('now', 'localtime') AND (i.declared_at IS NULL OR i.declared_at = '') AND (i.confirm_file IS NULL OR i.confirm_file = '')");
+    foreach ($q->fetchAll() as $row) {
+        $inv = hydrate($row);
+        if (send_invoice_mail($inv, 'block')) { db()->prepare('UPDATE invoices SET block_sent = ? WHERE id = ?')->execute([now(), $inv['id']]); log_event((int)$inv['id'], 'mail', 'Zawiadomienie o wstrzymaniu publikacji ' . block_svc($inv)); $n++; }
+    }
+    return $n;
 }
 
 /** Pierwsze otwarcie maila albo faktury online: wpis w historii i krótki mail do nas. */

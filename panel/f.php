@@ -39,6 +39,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'declare')
     header('Location: ' . $url . '?ok=1', true, 303); exit;
 }
 
+// potwierdzenie przelewu od klienta: plik trafia do nas, usługa wraca automatycznie
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'confirm') {
+    $f = $_FILES['potw'] ?? null; $ok = false;
+    $types = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'heic' => 'image/heic', 'webp' => 'image/webp'];
+    if ($f && ($f['error'] ?? 4) === UPLOAD_ERR_OK && $f['size'] <= 15 * 1048576 && isset($types[$ext = strtolower(pathinfo((string)$f['name'], PATHINFO_EXTENSION))]) && $inv['status'] === 'issued') {
+        $dir = CV_DATA . '/confirm'; if (!is_dir($dir)) @mkdir($dir, 0700, true);
+        $rel = 'confirm/' . $id . '_' . bin2hex(random_bytes(8)) . '.' . $ext; $data = (string)file_get_contents($f['tmp_name']);
+        file_put_contents(CV_DATA . '/' . $rel, $data);
+        db()->prepare('UPDATE invoices SET confirm_file = ?, declared_at = COALESCE(NULLIF(declared_at, \'\'), ?), unblocked_at = ?, updated = ? WHERE id = ?')->execute([$rel, now(), now(), now(), $id]);
+        $svc = block_svc($inv);
+        log_event($id, 'declare', 'Klient przesłał potwierdzenie przelewu' . ($svc !== '' ? '. Publikacja ' . $svc . ' wznowiona automatycznie' : ''));
+        [$s1, $h1, $t1] = admin_mail('Potwierdzenie przelewu: ' . $inv['number'] . ' (' . ($inv['buyer']['name'] ?? 'klient') . ')', 'Potwierdzenie przelewu · ' . $inv['number'], ($inv['buyer']['name'] ?? 'Klient') . ' przesłał', 'Klient przesłał potwierdzenie przelewu za fakturę ' . e($inv['number']) . ' na kwotę ' . e(money((int)$inv['gross'], $inv['currency'] ?? 'PLN')) . '. Plik jest w załączniku.' . ($svc !== '' ? ' Publikacja ' . e($svc) . ' została automatycznie wznowiona.' : '') . ' Gdy przelew dotrze, oznacz fakturę jako opłaconą.', CV_SITE . '/panel?a=view&id=' . $id, 'potwierdzenie');
+        send_mail([setting('mail_reply') ?: setting('seller_email')], $s1, $h1, $t1, ['Potwierdzenie_' . str_replace('/', '_', (string)$inv['number']) . '.' . $ext => $data], false);
+        if ($svc !== '' && !empty($inv['buyer']['email'])) {
+            $rows = m_kicker('Publikacja wznowiona · ' . $inv['number']) . m_h1('Dziękujemy,', 'publikacja wznowiona')
+                . m_text('Szanowni Państwo,<br><br>otrzymaliśmy potwierdzenie przelewu za fakturę nr ' . e($inv['number']) . '. Publikacja ' . e($svc) . ' została wznowiona zgodnie z harmonogramem.') . m_auto();
+            send_mail(array_merge([(string)$inv['buyer']['email']], preg_split('/[\s,;]+/', (string)($inv['buyer']['cc'] ?? '')) ?: []), 'Publikacja ' . $svc . ' wznowiona: faktura ' . $inv['number'], mail_layout('Publikacja wznowiona', 'Otrzymaliśmy potwierdzenie przelewu.', $rows, true), html_to_text($rows));
+        }
+        $ok = true;
+    }
+    header('Location: ' . $url . ($ok ? '?potw=1' : '?potw=0') . '#potwierdzenie', true, 303); exit;
+}
+
 if (empty($inv['viewed_at'])) {
     db()->prepare('UPDATE invoices SET viewed_at = ? WHERE id = ?')->execute([now(), $id]);
     notify_seen($inv, 'Klient otworzył fakturę online');
@@ -142,6 +165,16 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
       <?php endif ?>
     </div>
   </section>
+  <?php if (isset($_GET['potw'])): ?><div class="flash" role="status"><?= $_GET['potw'] === '1' ? 'Dziękujemy! Potwierdzenie przelewu dotarło' . (($bs = block_svc($inv)) !== '' ? ', publikacja ' . e($bs) . ' została wznowiona.' : '.') : 'Nie udało się dodać pliku. Wybierz PDF albo zdjęcie do 15 MB i spróbuj jeszcze raz.' ?></div><?php endif ?>
+  <?php if ($st !== 'paid' && empty($inv['confirm_file'])): ?>
+  <section class="card pad sec" id="potwierdzenie" style="gap:12px">
+    <h2 style="margin:0">Prześlij potwierdzenie przelewu</h2>
+    <p class="mut" style="margin:0">Dodaj potwierdzenie z banku (PDF albo zdjęcie).<?= block_svc($inv) !== '' ? ' Publikacja ' . e(block_svc($inv)) . ' zostanie wznowiona od razu po przesłaniu.' : '' ?></p>
+    <form method="post" action="<?= e($url) ?>" enctype="multipart/form-data" class="hrow" style="justify-content:flex-start;flex-wrap:wrap;gap:10px"><input type="hidden" name="do" value="confirm"><input class="in" type="file" name="potw" accept=".pdf,image/*" required style="max-width:380px;padding-top:10px"><button class="btn">Wyślij potwierdzenie</button></form>
+  </section>
+  <?php elseif (!empty($inv['confirm_file']) && $st !== 'paid'): ?>
+  <section class="card pad sec" id="potwierdzenie"><p style="margin:0">Potwierdzenie przelewu dotarło <?= e(pl_date(substr((string)$inv['unblocked_at'], 0, 10))) ?>. Dziękujemy.</p></section>
+  <?php endif ?>
   <div class="doc-wrap"><?= invoice_doc($inv, '/panel/assets/', false, false) ?></div>
   <footer class="pfoot"><span><?= e($s['seller_name']) ?> · <a href="tel:+48<?= e(preg_replace('/\D/', '', $s['seller_phone'])) ?>"><?= e($s['seller_phone']) ?></a> · <a href="mailto:<?= e($s['seller_email']) ?>"><?= e($s['seller_email']) ?></a></span><a href="https://lumioagency.pl">lumioagency.pl</a></footer>
 </div>
