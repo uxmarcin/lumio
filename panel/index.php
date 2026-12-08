@@ -345,6 +345,8 @@ if ($post) {
             $tok = trim((string)($_POST['ksef_token'] ?? ''));
             if ($tok !== '') { set_setting('ksef_token', $tok); set_setting('ksef_session', ''); }
             if (!empty($_POST['ksef_token_clear'])) { set_setting('ksef_token', ''); set_setting('ksef_session', ''); }
+            $nipIn = nip_digits((string)($_POST['seller_nip'] ?? ''));
+            if ($nipIn !== '' && strlen($nipIn) !== 10) { flash('!NIP powinien mieć 10 cyfr. Sprawdź go jeszcze raz.'); redirect(P . '?a=settings'); }
             $acc = nrb_digits((string)($_POST['bank_account'] ?? ''));
             if ($acc !== '' && strlen($acc) !== 26) { flash('!Numer konta powinien mieć 26 cyfr. Sprawdź go jeszcze raz.'); redirect(P . '?a=settings'); }
             $ns = (int)($_POST['next_seq'] ?? 0);
@@ -564,6 +566,7 @@ function save_invoice(?int $id, array $p, string $act): array {
     $old = $id ? invoice_by_id($id) : null;
     $pf = $act === 'proforma' ? 1 : ($act === 'draft' ? (int)($old['proforma'] ?? 0) : 0); if ($act === 'proforma') $act = 'draft';
     if ($old && !can_edit($old)) return [$id, 'Tej faktury nie można już edytować.'];
+    if ($act !== 'draft' && (strlen(nip_digits(setting('seller_nip'))) !== 10 || setting('seller_addr1') === '' || setting('seller_addr2') === '')) return [$id, 'Najpierw uzupełnij dane firmy w Ustawienia → Sprzedawca: NIP i adres. Bez nich faktura nie jest ważna i KSeF jej nie przyjmie.'];
     $buyer = client_from($p);
     $items = [];
     foreach ((array)($p['items'] ?? []) as $it) {

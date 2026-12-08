@@ -182,6 +182,7 @@ function ksef_access_token(bool $fresh = false): string {
     $token = setting('ksef_token');
     if ($token === '') throw new RuntimeException('Wpisz token KSeF w ustawieniach.');
     $nip = nip_digits(setting('seller_nip'));
+    if (strlen($nip) !== 10) throw new RuntimeException('Brakuje NIP-u firmy. Wpisz go w Ustawienia → Sprzedawca (10 cyfr), a potem wyślij fakturę do KSeF jeszcze raz.');
     $ch = ksef_http('POST', '/auth/challenge');
     $enc = rsa_oaep_sha256($token . '|' . $ch['timestampMs'], ksef_public_cert('KsefTokenEncryption'));
     $init = ksef_http('POST', '/auth/ksef-token', ['challenge' => $ch['challenge'], 'contextIdentifier' => ['type' => 'Nip', 'value' => $nip], 'encryptedToken' => base64_encode($enc)]);
