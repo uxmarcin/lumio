@@ -647,7 +647,7 @@ svg.ic{max-width:20px;max-height:20px;stroke-width:1.75}
 @media (max-width:900px){
   .nav{padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))!important;min-height:56px;gap:4px!important;align-items:center}
   .brand .logo{display:none!important}
-  .brand .sig{display:block!important;height:24px;width:auto}
+  .brand .sig{display:block!important;height:34px;width:auto}
   .bot{gap:2px!important;align-items:center}
   .bot .set{display:flex!important;align-items:center;justify-content:center;width:44px;height:44px;padding:0!important;color:#A3A3A3!important;border:0;background:none;position:relative}
   .bot .set.on{color:#fff!important}
