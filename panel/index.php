@@ -519,6 +519,10 @@ switch ($a) {
         try { $zf = books_zip($ym); } catch (Throwable $e) { flash('!' . $e->getMessage()); redirect(P . '?a=books&ym=' . $ym); }
         header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="' . books_zip_name($ym) . '"'); header('Content-Length: ' . filesize($zf));
         readfile($zf); @unlink($zf); exit;
+    case 'cost_parse': // diagnostyka odczytu PDF (tylko po zalogowaniu)
+        require_once __DIR__ . '/lib/pdfimport.php'; $c = cost_by_id((int)($_GET['id'] ?? 0)); if (!$c) { http_response_code(404); exit; }
+        $d = (string)@file_get_contents(COST_DIR . '/' . $c['path']); [$ln] = pdf_text($d); $pp = inv_pdf_parse($d); unset($pp['digits']);
+        header('Content-Type: application/json; charset=utf-8'); echo json_encode(['p' => $pp, 'kind' => imp_kind($pp + ['digits' => '']), 'lines' => array_slice($ln, 0, 80)], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
     case 'import_review': require_once __DIR__ . '/lib/pdfimport.php'; view_import_review();
     case 'imp_file':
         require_once __DIR__ . '/lib/pdfimport.php'; $k = preg_replace('/[^a-f0-9]/', '', (string)($_GET['k'] ?? ''));

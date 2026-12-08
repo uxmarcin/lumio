@@ -284,6 +284,18 @@ function books_post(string $a): never {
             }
             flash(($errs ? '!' : '') . ($n ? 'Dodano ' . $n . ' ' . plural($n, 'plik', 'pliki', 'plików') . ' do zakupów za ' . ym_label($ym) . '. ' : '') . implode(' ', $errs) ?: '!Nie wybrano plików.');
             redirect($back);
+        case 'cost_to_sale':
+            require_once __DIR__ . '/pdfimport.php'; if (!is_dir(IMP_DIR)) @mkdir(IMP_DIR, 0700, true);
+            $n = 0;
+            foreach ((array)($_POST['ids'] ?? []) as $cid) {
+                $c = cost_by_id((int)$cid); if (!$c || !is_file(COST_DIR . '/' . $c['path']) || !str_ends_with(strtolower((string)$c['path']), '.pdf')) continue;
+                $data = (string)file_get_contents(COST_DIR . '/' . $c['path']); $k = bin2hex(random_bytes(10));
+                file_put_contents(IMP_DIR . '/' . $k . '.pdf', $data);
+                $p = inv_pdf_parse($data);
+                $_SESSION['imp'][$k] = ['file' => (string)$c['fname'], 'kind' => 'sale', 'p' => $p];
+                @unlink(COST_DIR . '/' . $c['path']); db()->prepare('DELETE FROM costs WHERE id = ?')->execute([$c['id']]); $n++;
+            }
+            flash($n ? 'Sprawdź dane i zapisz, a faktura trafi do Faktur.' : '!Nie znaleziono pliku PDF.'); redirect(P . ($n ? '?a=import_review' : '?a=books'));
         case 'cost_delete':
             $c = cost_by_id((int)($_POST['id'] ?? 0));
             if ($c) { @unlink(COST_DIR . '/' . $c['path']); db()->prepare('DELETE FROM costs WHERE id = ?')->execute([$c['id']]); flash('Usunięto ' . ($c['number'] ?: $c['fname']) . '.'); $back = P . '?a=books&ym=' . $c['ym']; }
@@ -379,7 +391,7 @@ function view_books(): never {
         $ctr .= '<tr class="row" data-href="' . $url . '"><td class="c-num nw"><span class="num" style="border:0">' . ($c['src'] === 'ksef' ? 'KSeF' : ($c['src'] === 'manual' ? 'Ręcznie' : strtoupper(pathinfo((string)$c['path'], PATHINFO_EXTENSION)))) . '</span></td>'
             . '<td class="c-cli"><span>' . e($c['seller'] ?: $c['fname']) . '</span><span class="sub">' . e($c['number'] ?: ($c['src'] === 'manual' ? (string)$c['fname'] : ($c['seller'] ? '' : 'dodano ' . date('d.m', strtotime($c['created']))))) . '</span></td>'
             . '<td class="c-due nw">' . e($c['issue_date'] ? pl_date($c['issue_date']) : '') . '</td><td class="c-amt r amt">' . ($c['gross'] !== null ? money((int)$c['gross'], $c['currency'] ?: 'PLN') : '') . '</td><td class="c-st"></td>'
-            . '<td class="c-act r nw"><form method="post" action="' . P . '?a=cost_delete">' . csrf_field() . '<input type="hidden" name="id" value="' . $c['id'] . '"><button class="link" style="color:var(--red)">Usuń</button></form></td></tr>';
+            . '<td class="c-act r nw">' . ($c['src'] !== 'ksef' && str_ends_with(strtolower((string)$c['path']), '.pdf') ? '<form method="post" action="' . P . '?a=cost_to_sale" style="display:inline;margin-right:12px">' . csrf_field() . '<input type="hidden" name="ids[]" value="' . $c['id'] . '"><button class="link" title="To moja faktura sprzedaży, przenieś do Faktur">To sprzedaż</button></form>' : '') . '<form method="post" action="' . P . '?a=cost_delete" style="display:inline">' . csrf_field() . '<input type="hidden" name="id" value="' . $c['id'] . '"><button class="link" style="color:var(--red)">Usuń</button></form></td></tr>';
     }
     $sent = setting('acc_sent_' . $ym); $kAt = setting('books_ksef_' . $ym);
     $drop = '<form class="drop" id="drop" method="post" action="' . P . '?a=books_upload" enctype="multipart/form-data">' . csrf_field() . '<input type="hidden" name="ym" value="' . $ym . '">'
@@ -457,6 +469,7 @@ function view_cost(array $c): never {
         . '<label class="f">Kwota brutto<input class="in" name="gross" inputmode="decimal" value="' . ($c['gross'] !== null ? money((int)$c['gross'], false) : '') . '"></label><button class="btn ghost sm">Zapisz opis</button></form>';
     $body = '<div class="cols"><div class="wide"><div class="doc-wrap">' . $preview . '</div></div><aside class="side"><div class="card pad sec"><div class="ihero"><span class="ik">' . e($c['seller'] ?: 'Faktura zakupowa') . '</span><span class="iv">' . ($c['gross'] !== null ? money((int)$c['gross'], $c['currency'] ?: 'PLN') : e($c['fname'])) . '</span><span class="is"><span class="chip due">' . ($c['src'] === 'ksef' ? 'Z KSeF' : 'Wgrana') . '</span><span class="mut">' . e(ym_label($c['ym'])) . '</span></span></div>'
         . '<div class="acts-col">' . $dl . '</div><details class="more"><summary>Opis faktury</summary>' . $edit . '</details>'
+        . ($c['src'] !== 'ksef' && str_ends_with(strtolower((string)$c['path']), '.pdf') ? '<form method="post" action="' . P . '?a=cost_to_sale">' . csrf_field() . '<input type="hidden" name="ids[]" value="' . $c['id'] . '"><button class="btn ghost">To moja faktura sprzedaży, przenieś do Faktur</button></form>' : '')
         . '<details class="more"><summary>Usuń</summary><form method="post" action="' . P . '?a=cost_delete">' . csrf_field() . '<input type="hidden" name="id" value="' . $c['id'] . '"><button class="btn danger">Usuń ten plik</button></form></details></div></aside></div>';
     $GLOBALS['back'] = [P . '?a=books&ym=' . $c['ym'], 'Księgowość']; $GLOBALS['pgcls'] = 'pg-inv';
     page($c['number'] ?: (string)$c['fname'], 'books', $body, (string)($c['seller'] ?? ''));

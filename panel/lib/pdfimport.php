@@ -85,6 +85,7 @@ function inv_pdf_parse(string $data): array {
     $txt = implode("\n", $lines);
     $r = ['ok' => $lines !== [], 'number' => '', 'issue_date' => null, 'sale_date' => null, 'due_date' => null, 'seller' => [], 'buyer' => [], 'net' => null, 'vat' => null, 'gross' => null, 'currency' => 'PLN', 'correction' => false, 'paid' => false];
     if (!$r['ok']) return $r;
+    $r['digits'] = preg_replace('/[^\d\n]/', '', str_replace(['-', ' '], '', $txt)) ?? '';
     $r['correction'] = (bool)preg_match('/korygując|korekta faktury|credit note/iu', $txt);
     // numer
     $numRe = '([A-Z]{0,6}[\/\-]?\d+(?:[\/\-_.][A-Z0-9]+){1,4})';
@@ -127,7 +128,9 @@ function imp_kind(array $p): string {
     if ($own !== '' && $bn === $own) return 'cost';
     $me = mb_strtolower(trim(setting('seller_name'))); $word = $me !== '' ? preg_split('/\s+/', $me)[0] : '';
     if ($word !== '' && mb_strlen($word) >= 3) { if (mb_stripos((string)($p['seller']['name'] ?? ''), $word) !== false) return 'sale'; if (mb_stripos((string)($p['buyer']['name'] ?? ''), $word) !== false) return 'cost'; }
-    return 'cost';
+    // NIP firmy znaleziony gdziekolwiek w tekście, a nie u nabywcy: to raczej nasza sprzedaż
+    if ($own !== '' && str_contains((string)($p['digits'] ?? ''), $own) && $bn !== $own) return 'sale';
+    return $sn !== '' && $own !== '' ? 'cost' : 'sale'; // niepewne: import z ustawień służy do faktur wystawionych
 }
 
 /** Zapisuje wgrane pliki PDF i zwraca listę do podglądu (trzymaną w sesji). */
