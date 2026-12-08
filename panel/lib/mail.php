@@ -111,14 +111,14 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
             $pre = 'Za ' . $left . ' ' . ($left === 1 ? 'dzień' : 'dni') . ' mija termin płatności faktury ' . $num . '.';
             $rows = m_kicker('Przypomnienie · ' . $num) . m_h1('Termin płatności mija', 'za ' . $left . ' ' . ($left === 1 ? 'dzień' : 'dni'))
                 . m_text($hello . 'uprzejmie przypominamy, że ' . e($due) . ' mija termin płatności za fakturę ' . e($num) . '. Jeśli przelew już wyszedł, zignoruj tę wiadomość.')
-                . m_box($box) . m_pay($url);
+                . m_box($box) . m_button($url, 'Opłać fakturę');
             break;
         case 'due':
             $subj = 'Dziś mija termin faktury ' . $num;
             $pre = 'Dziś mija termin płatności faktury ' . $num . ' na ' . $gross . '.';
             $rows = m_kicker('Termin mija dziś · ' . $num) . m_h1('Termin płatności mija', 'dzisiaj')
                 . m_text($hello . 'dziś mija termin płatności za fakturę ' . e($num) . '. Jeśli przelew już wyszedł, zignoruj tę wiadomość. Dziękujemy.')
-                . m_box($box) . m_pay($url);
+                . m_box($box) . m_button($url, 'Opłać fakturę');
             break;
         case 'block': // wstrzymanie usługi do czasu opłacenia (np. gazetek), z przesłaniem potwierdzenia przelewu
             $svc = block_svc($inv) ?: 'usług';
@@ -138,8 +138,8 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
             $rows = m_kicker('Zawiadomienie o upływie terminu płatności · ' . $num) . m_h1('Termin płatności', 'upłynął')
                 . m_text('Szanowni Państwo,<br><br>termin płatności faktury nr ' . e($num) . ' na kwotę ' . e($gross) . ' upłynął ' . e($due) . '. Do dziś nie otrzymaliśmy wpłaty.<br><br>'
                     . 'Prosimy o niezwłoczną zapłatę na rachunek podany poniżej.<br><br>'
-                    . 'Jeżeli płatność została już dokonana, prosimy kliknąć „Zapłacone” i dodać potwierdzenie przelewu.')
-                . m_box([['Faktura', $num], ['Data wystawienia', $iss], ['Termin płatności', $due], ['Do zapłaty', $gross, true]]) . m_pay($url);
+                    . 'Jeżeli płatność została już dokonana, prosimy zignorować tę wiadomość.')
+                . m_box([['Faktura', $num], ['Data wystawienia', $iss], ['Termin płatności', $due], ['Do zapłaty', $gross, true]]) . m_button($url, 'Opłać fakturę');
             break;
         case 'w1':
             $late = -$left;
@@ -147,7 +147,7 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
             $pre = 'Faktura ' . $num . ' jest ' . $late . ' ' . ($late === 1 ? 'dzień' : 'dni') . ' po terminie.';
             $rows = m_kicker('Wezwanie do zapłaty · ' . $num) . m_h1('Faktura ' . $num, 'czeka na wpłatę')
                 . m_text($hello . 'nie odnotowaliśmy jeszcze wpłaty za fakturę ' . e($num) . ', której termin minął ' . e($due) . '. Prosimy o uregulowanie należności w ciągu 7 dni, do ' . e($deadline7) . '.<br><br>Jeśli płatność już wyszła, zignoruj tę wiadomość. Jeśli coś się nie zgadza, napisz do nas na ' . e(setting('seller_email')) . ', wyjaśnimy to od ręki.')
-                . m_box([['Faktura', $num], ['Termin płatności', $due], ['Dni po terminie', (string)$late], ['Do zapłaty', $gross, true]]) . m_pay($url);
+                . m_box([['Faktura', $num], ['Termin płatności', $due], ['Dni po terminie', (string)$late], ['Do zapłaty', $gross, true]]) . m_button($url, 'Opłać fakturę');
             break;
         case 'w2':
         default:
@@ -161,7 +161,7 @@ function invoice_mail(array $inv, string $kind, bool $track = false): array {
                     . 'Zgodnie z ustawą o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych od dnia następującego po terminie płatności przysługują nam odsetki ustawowe za opóźnienie w transakcjach handlowych oraz rekompensata za koszty odzyskiwania należności w wysokości równowartości ' . $eur . ' euro.<br><br>'
                     . 'Zależy nam na dobrej współpracy, dlatego jeśli jest jakiś problem z płatnością, napisz do nas na ' . e(setting('seller_email')) . '. Na pewno znajdziemy rozwiązanie. Brak wpłaty i kontaktu w tym terminie oznacza, że podejmiemy dalsze kroki w celu odzyskania należności.')
                 . m_box([['Faktura', $num], ['Termin płatności', $due], ['Dni po terminie', (string)$late], ['Należność główna', $gross], ['Odsetki do dziś (' . setting('interest_rate') . '% rocznie)', money($int, $inv['currency'] ?? 'PLN')], ['Razem z odsetkami', money((int)$inv['gross'] + $int, $inv['currency'] ?? 'PLN'), true]])
-                . m_pay($url);
+                . m_button($url, 'Opłać fakturę');
             break;
     }
     $rows .= m_transfer($inv) . m_auto();
