@@ -37,7 +37,7 @@ if (!has_users()) {
         flash('Konto gotowe. Uzupełnij numer konta bankowego w ustawieniach.');
         redirect(P . '?a=settings');
     }
-    auth_page('Pierwsze uruchomienie', 'Załóż konto do panelu faktur. Kod konfiguracji dostałeś ode mnie w wiadomości.', 'setup', true);
+    auth_page('Pierwsze uruchomienie', 'Załóż konto do panelu faktur. Kod konfiguracji jest w wiadomości od Marcina.', 'setup', true);
 }
 if ($a === 'logout' && $post) { check_csrf(); $_SESSION = []; session_regenerate_id(true); redirect(P); }
 // wylogowanie wszędzie: sesje starsze niż ostatnia zmiana hasła albo „wyloguj inne urządzenia” przestają działać
