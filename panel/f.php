@@ -166,13 +166,7 @@ $v = substr((string)@md5_file(__DIR__ . '/assets/panel.css'), 0, 10);
     </div>
   </section>
   <?php if (isset($_GET['potw'])): ?><div class="flash" role="status"><?= $_GET['potw'] === '1' ? 'Dziękujemy! Potwierdzenie przelewu dotarło' . (($bs = block_svc($inv)) !== '' ? ', publikacja ' . e($bs) . ' została wznowiona.' : '.') : 'Nie udało się dodać pliku. Wybierz PDF albo zdjęcie do 15 MB i spróbuj jeszcze raz.' ?></div><?php endif ?>
-  <?php if ($st !== 'paid' && empty($inv['confirm_file'])): ?>
-  <section class="card pad sec" id="potwierdzenie" style="gap:12px">
-    <h2 style="margin:0">Prześlij potwierdzenie przelewu</h2>
-    <p class="mut" style="margin:0">Dodaj potwierdzenie z banku (PDF albo zdjęcie).<?= block_svc($inv) !== '' ? ' Publikacja ' . e(block_svc($inv)) . ' zostanie wznowiona od razu po przesłaniu.' : '' ?></p>
-    <form method="post" action="<?= e($url) ?>" enctype="multipart/form-data" class="hrow" style="justify-content:flex-start;flex-wrap:wrap;gap:10px"><input type="hidden" name="do" value="confirm"><input class="in" type="file" name="potw" accept=".pdf,image/*" required style="max-width:380px;padding-top:10px"><button class="btn">Wyślij potwierdzenie</button></form>
-  </section>
-  <?php elseif (!empty($inv['confirm_file']) && $st !== 'paid'): ?>
+  <?php if (!empty($inv['confirm_file']) && $st !== 'paid'): ?>
   <section class="card pad sec" id="potwierdzenie"><p style="margin:0">Potwierdzenie przelewu dotarło <?= e(pl_date(substr((string)$inv['unblocked_at'], 0, 10))) ?>. Dziękujemy.</p></section>
   <?php endif ?>
   <div class="doc-wrap"><?= invoice_doc($inv, '/panel/assets/', false, false) ?></div>
